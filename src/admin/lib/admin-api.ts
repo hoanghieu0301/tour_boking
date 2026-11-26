@@ -638,4 +638,33 @@ export function deleteAdminVoucher(id: number) {
   return apiDelete<{ message: string }>(`/admin/vouchers/${id}`);
 }
 
+export type PlaceSuggestion = {
+  name: string;
+  displayName: string;
+  provinceName: string | null;
+  regionName: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  source: "db" | "nominatim";
+  locationId?: number;
+};
+
+export function suggestAdminPlaces(q: string) {
+  return apiGet<PlaceSuggestion[]>(
+    `/locations/places/suggest?q=${encodeURIComponent(q)}`,
+  );
+}
+
+export function resolveAdminPlace(body: {
+  name: string;
+  provinceName?: string | null;
+  regionName?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  description?: string | null;
+}) {
+  return apiPost<LocationRow>("/locations/places/resolve", body);
+}
+
+
 

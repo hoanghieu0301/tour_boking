@@ -1,4 +1,4 @@
-import { Controller, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common'
 import { LocationService } from './location.service'
 import { locationContract } from '../../../shared/contracts/location.contract'
 import { TsRestHandler } from '@ts-rest/nest'
@@ -82,6 +82,28 @@ export class LocationController {
       const result = await this.locationService.getLocationById(Number(params.id))
       return { status: 200, body: result }
     }
+  }
+
+  @Get('places/suggest')
+  suggestPlaces(@Query('q') q = '') {
+    return this.locationService.suggestPlaces(q)
+  }
+
+  @Post('places/resolve')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  resolvePlace(
+    @Body()
+    body: {
+      name: string
+      provinceName?: string | null
+      regionName?: string | null
+      latitude?: number | null
+      longitude?: number | null
+      description?: string | null
+    },
+  ) {
+    return this.locationService.resolvePlace(body)
   }
 
   // --- Chỉ ADMIN ---

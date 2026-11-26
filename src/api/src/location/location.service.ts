@@ -251,4 +251,229 @@ export class LocationService {
             message: 'Location deleted successfully'
         }
     }
+
+    // SUGGEST & RESOLVE PLACES (OpenStreetMap Nominatim - miễn phí)
+    async suggestPlaces(query: string) {
+        const q = (query ?? '').trim()
+        const dbLocations = await this.prisma.location.findMany({
+            include: { province: { include: { region: true } } },
+        })
+
+        const normalize = (s: string) =>
+            s
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .trim()
+
+        const qNorm = normalize(q)
+        const matchedDb = dbLocations
+            .filter((loc) => !qNorm || normalize(loc.name ?? '').includes(qNorm))
+            .slice(0, 12)
+            .map((loc) => ({
+                name: loc.name ?? '',
+                displayName: loc.province?.name && loc.province.name !== loc.name
+                    ? `${loc.name}, ${loc.province.name}`
+                    : (loc.name ?? ''),
+                provinceName: loc.province?.name ?? null,
+                regionName: loc.province?.region?.name ?? null,
+                latitude: loc.latitude !== null && loc.latitude !== undefined ? Number(loc.latitude) : null,
+                longitude: loc.longitude !== null && loc.longitude !== undefined ? Number(loc.longitude) : null,
+                source: 'db' as const,
+                locationId: loc.id,
+            }))
+
+        if (!q || q.length < 2) {
+            return matchedDb
+        }
+
+        const externalResults: Array<{
+            name: string
+            displayName: string
+            provinceName: string | null
+            regionName: string | null
+            latitude: number | null
+            longitude: number | null
+            source: 'db' | 'nominatim'
+            locationId?: number
+        }> = []
+
+        try {
+            const controller = new AbortController()
+            const timer = setTimeout(() => controller.abort(), 4000)
+            const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=vn&accept-language=vi&addressdetails=1&limit=8&q=${encodeURIComponent(q)}`
+            const res = await fetch(url, {
+                headers: {
+                    'User-Agent': 'TourBookingApp/1.0 (https://tourdulich.io.vn)',
+                    Accept: 'application/json',
+                },
+                signal: controller.signal,
+            })
+            clearTimeout(timer)
+
+            if (res.ok) {
+                const rows = (await res.json()) as Array<{
+                    name?: string
+                    display_name?: string
+                    lat?: string
+                    lon?: string
+                    address?: {
+                        city?: string
+                        town?: string
+                        village?: string
+                        county?: string
+                        state?: string
+                        province?: string
+                    }
+                }>
+
+                for (const row of rows) {
+                    const shortName =
+                        row.name?.trim() ||
+                        row.display_name?.split(',')[0]?.trim() ||
+                        ''
+                    if (!shortName) continue
+
+                    const provinceName =
+                        row.address?.province ||
+                        row.address?.state ||
+                        row.address?.city ||
+                        shortName
+
+                    const existing = dbLocations.find(
+                        (loc) => normalize(loc.name ?? '') === normalize(shortName),
+                    )
+
+                    externalResults.push({
+                        name: shortName,
+                        displayName: row.display_name || shortName,
+                        provinceName,
+                        regionName: this.inferRegionName(provinceName),
+                        latitude: row.lat ? Number(row.lat) : null,
+                        longitude: row.lon ? Number(row.lon) : null,
+                        source: existing ? 'db' : 'nominatim',
+                        ...(existing ? { locationId: existing.id } : {}),
+                    })
+                }
+            }
+        } catch {
+            // Fallback êm sang kết quả DB nếu Nominatim timeout/mất mạng
+        }
+
+        const seen = new Set<string>()
+        const merged: typeof externalResults = []
+        for (const item of [...matchedDb, ...externalResults]) {
+            const key = normalize(item.name)
+            if (!key || seen.has(key)) continue
+            seen.add(key)
+            merged.push(item)
+        }
+        return merged.slice(0, 15)
+    }
+
+    async resolvePlace(data: {
+        name: string
+        provinceName?: string | null
+        regionName?: string | null
+        latitude?: number | null
+        longitude?: number | null
+        description?: string | null
+    }) {
+        const cleanName = data.name.trim()
+        const existing = await this.prisma.location.findFirst({
+            where: { name: cleanName },
+        })
+        if (existing) {
+            if (
+                (existing.latitude == null || existing.longitude == null) &&
+                data.latitude != null &&
+                data.longitude != null
+            ) {
+                const updated = await this.prisma.location.update({
+                    where: { id: existing.id },
+                    data: {
+                        latitude: data.latitude,
+                        longitude: data.longitude,
+                    },
+                })
+                return {
+                    id: updated.id,
+                    provinceId: updated.provinceId,
+                    name: updated.name,
+                    latitude: updated.latitude !== null ? Number(updated.latitude) : null,
+                    longitude: updated.longitude !== null ? Number(updated.longitude) : null,
+                    description: updated.description,
+                    isActive: updated.isActive,
+                }
+            }
+            return {
+                id: existing.id,
+                provinceId: existing.provinceId,
+                name: existing.name,
+                latitude: existing.latitude !== null ? Number(existing.latitude) : null,
+                longitude: existing.longitude !== null ? Number(existing.longitude) : null,
+                description: existing.description,
+                isActive: existing.isActive,
+            }
+        }
+
+        const regionName = data.regionName?.trim() || this.inferRegionName(data.provinceName || cleanName)
+        let region = await this.prisma.region.findFirst({ where: { name: regionName } })
+        if (!region) {
+            region = await this.prisma.region.create({ data: { name: regionName } })
+        }
+
+        const provinceName = data.provinceName?.trim() || cleanName
+        let province = await this.prisma.province.findFirst({
+            where: { name: provinceName, regionId: region.id },
+        })
+        if (!province) {
+            province = await this.prisma.province.create({
+                data: { regionId: region.id, name: provinceName },
+            })
+        }
+
+        const created = await this.prisma.location.create({
+            data: {
+                provinceId: province.id,
+                name: cleanName,
+                latitude: data.latitude ?? null,
+                longitude: data.longitude ?? null,
+                description: data.description ?? `Địa điểm ${cleanName}`,
+                isActive: true,
+            },
+        })
+
+        return {
+            id: created.id,
+            provinceId: created.provinceId,
+            name: created.name,
+            latitude: created.latitude !== null ? Number(created.latitude) : null,
+            longitude: created.longitude !== null ? Number(created.longitude) : null,
+            description: created.description,
+            isActive: created.isActive,
+        }
+    }
+
+    private inferRegionName(placeName: string): string {
+        const s = placeName
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+        const southKeywords = [
+            'ho chi minh', 'sai gon', 'can tho', 'phu quoc', 'kien giang',
+            'vung tau', 'ba ria', 'dong nai', 'binh duong', 'tay ninh',
+            'long an', 'tien giang', 'ben tre', 'vinh long', 'an giang',
+            'ca mau', 'bac lieu', 'soc trang', 'con dao', 'mui ne', 'phan thiet',
+        ]
+        const centralKeywords = [
+            'da nang', 'hue', 'thua thien', 'hoi an', 'quang nam', 'quang binh',
+            'phong nha', 'quang tri', 'quang ngai', 'binh dinh', 'quy nhon',
+            'phu yen', 'nha trang', 'khanh hoa', 'ninh thuan', 'da lat', 'lam dong',
+            'buon ma thuot', 'dak lak', 'gia lai', 'kon tum', 'nghe an', 'ha tinh', 'thanh hoa',
+        ]
+        if (southKeywords.some((k) => s.includes(k))) return 'Miền Nam'
+        if (centralKeywords.some((k) => s.includes(k))) return 'Miền Trung'
+        return 'Miền Bắc'
+    }
 }

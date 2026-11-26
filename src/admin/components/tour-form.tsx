@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
+import { AdminLocationPicker } from "@/components/admin-location-picker";
 import type {
   CreateTourInput,
   CreateTourItineraryInput,
@@ -283,6 +284,10 @@ export function TourForm({
   onSavedToList,
 }: TourFormProps) {
   const router = useRouter();
+  const [locationList, setLocationList] = useState<LocationRow[]>(locations);
+  useEffect(() => {
+    setLocationList(locations);
+  }, [locations]);
   const [fields, setFields] = useState<Fields>(() =>
     buildInitialFields(initialDetail, locations),
   );
@@ -1105,38 +1110,28 @@ export function TourForm({
             className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-slate-900"
           />
         </div>
-        <div>
-          <label className="mb-1.5 block text-sm text-slate-600">
-            Điểm khởi hành *
-          </label>
-          <select
-            value={fields.departureLocationId}
-            onChange={(e) => set("departureLocationId", e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-slate-900"
-          >
-            {locations.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name ?? `#${l.id}`}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="mb-1.5 block text-sm text-slate-600">
-            Điểm đến *
-          </label>
-          <select
-            value={fields.destinationLocationId}
-            onChange={(e) => set("destinationLocationId", e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-slate-900"
-          >
-            {locations.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name ?? `#${l.id}`}
-              </option>
-            ))}
-          </select>
-        </div>
+        <AdminLocationPicker
+          label="Điểm khởi hành *"
+          value={fields.departureLocationId}
+          locations={locationList}
+          onChange={(v) => set("departureLocationId", v)}
+          onLocationAdded={(loc) =>
+            setLocationList((prev) =>
+              prev.some((x) => x.id === loc.id) ? prev : [...prev, loc],
+            )
+          }
+        />
+        <AdminLocationPicker
+          label="Điểm đến *"
+          value={fields.destinationLocationId}
+          locations={locationList}
+          onChange={(v) => set("destinationLocationId", v)}
+          onLocationAdded={(loc) =>
+            setLocationList((prev) =>
+              prev.some((x) => x.id === loc.id) ? prev : [...prev, loc],
+            )
+          }
+        />
         <div>
           <label className="mb-1.5 block text-sm text-slate-600">
             Số ngày
