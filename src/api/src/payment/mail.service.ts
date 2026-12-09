@@ -29,7 +29,7 @@ export type BookingConfirmationPayload = {
 export class MailService {
   private readonly log = new Logger(MailService.name)
 
-  /** Gửi qua SMTP hoặc ghi log nếu chưa cấu hình. */
+  /** Gửi qua HTTPS API (Resend / Brevo — dùng được trên Render Free), SMTP, hoặc ghi log nếu chưa cấu hình. */
   private async sendOrLogEmail(opts: {
     to: string
     subject: string
@@ -37,12 +37,69 @@ export class MailService {
     html: string
   }): Promise<void> {
     config({ path: resolve(process.cwd(), 'src/api/.env'), override: true })
-    const host = process.env.SMTP_HOST
     const from = process.env.SMTP_FROM ?? process.env.SMTP_USER ?? 'noreply@localhost'
+
+    const resendApiKey = process.env.RESEND_API_KEY?.trim()
+    if (resendApiKey) {
+      try {
+        const res = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${resendApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: process.env.RESEND_FROM?.trim() || from,
+            to: [opts.to],
+            subject: opts.subject,
+            text: opts.text,
+            html: opts.html,
+          }),
+        })
+        if (!res.ok) {
+          const body = await res.text()
+          this.log.error(`Gửi email qua Resend tới ${opts.to} thất bại (${res.status}): ${body}`)
+        }
+      } catch (err) {
+        this.log.error(`Gửi email qua Resend tới ${opts.to} thất bại: ${err}`)
+      }
+      return
+    }
+
+    const brevoApiKey = process.env.BREVO_API_KEY?.trim()
+    if (brevoApiKey) {
+      try {
+        const senderEmail = (process.env.BREVO_SENDER_EMAIL || process.env.SMTP_USER || '').trim()
+        const senderName = (process.env.BREVO_SENDER_NAME || 'Tour Booking').trim()
+        const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          headers: {
+            'api-key': brevoApiKey,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            sender: { name: senderName, email: senderEmail },
+            to: [{ email: opts.to }],
+            subject: opts.subject,
+            textContent: opts.text,
+            htmlContent: opts.html,
+          }),
+        })
+        if (!res.ok) {
+          const body = await res.text()
+          this.log.error(`Gửi email qua Brevo tới ${opts.to} thất bại (${res.status}): ${body}`)
+        }
+      } catch (err) {
+        this.log.error(`Gửi email qua Brevo tới ${opts.to} thất bại: ${err}`)
+      }
+      return
+    }
+
+    const host = process.env.SMTP_HOST
 
     if (!host) {
       this.log.warn(
-        `SMTP_HOST chưa cấu hình — ghi log thay vì gửi email tới ${opts.to}`,
+        `Chưa cấu hình RESEND_API_KEY / BREVO_API_KEY / SMTP_HOST — ghi log thay vì gửi email tới ${opts.to}`,
       )
       this.log.log(`[email preview subject=${opts.subject}]\n${opts.text}`)
       return
