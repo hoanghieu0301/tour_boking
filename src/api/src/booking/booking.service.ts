@@ -10,6 +10,7 @@ import {
   PrismaClient,
 } from '@prisma/client'
 import { PrismaService } from '../prisma/prima.service'
+import { NotificationService } from '../notification/notification.service'
 import {
   AdminTourSchedulesOverviewQuerySchema,
   BookingListQuerySchema,
@@ -47,6 +48,8 @@ const bookingInclude = {
           id: true,
           name: true,
           basePrice: true,
+          childPrice: true,
+          infantPrice: true,
         },
       },
     },
@@ -177,27 +180,35 @@ function assertWithinCancellationWindow(
 
 @Injectable()
 export class BookingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationService: NotificationService,
+  ) {}
 
   private async resolveBookingUserId(
     authUserId: number | null,
     contact: { email: string; fullName: string },
-  ): Promise<number | null> {
-    if (authUserId != null) return authUserId
+  ): Promise<{ userId: number | null; linkedExistingAccount: boolean }> {
+    if (authUserId != null) {
+      return { userId: authUserId, linkedExistingAccount: false }
+    }
 
     const email = contact.email.trim().toLowerCase()
     const existing = await this.prisma.user.findUnique({
       where: { email },
-      select: { id: true },
+      select: { id: true, status: true },
     })
 
     if (existing) {
-      throw new BadRequestException(
-        'Email này đã có tài khoản. Vui lòng đăng nhập để đặt tour.',
-      )
+      if (existing.status === 'BANNED') {
+        throw new BadRequestException(
+          'Tài khoản gắn với email này đang bị khóa, không thể đặt tour.',
+        )
+      }
+      return { userId: existing.id, linkedExistingAccount: true }
     }
 
-    return null
+    return { userId: null, linkedExistingAccount: false }
   }
 
   private bookingExpiredAtUtc(baseDate = new Date()): Date {
@@ -223,9 +234,11 @@ export class BookingService {
 
     const unitPrice = num(schedule.priceOverride) ?? num(schedule.tour.basePrice)
     const adultPrice = unitPrice
-    const childPrice = unitPrice == null ? null : unitPrice * 0.5
-    // Rule hiện tại: em bé miễn phí
-    const infantPrice = 0
+    const customChild = num((schedule.tour as { childPrice?: unknown }).childPrice)
+    const customInfant = num((schedule.tour as { infantPrice?: unknown }).infantPrice)
+    const childPrice =
+      customChild != null ? customChild : unitPrice == null ? null : unitPrice * 0.5
+    const infantPrice = customInfant != null ? customInfant : 0
 
     const baseList: SchedulePayloadList = {
       id: schedule.id,
@@ -392,7 +405,10 @@ export class BookingService {
   }
 
   async createBooking(authUserId: number | null, body: CreateBookingInput) {
-    const userId = await this.resolveBookingUserId(authUserId, body.contact)
+    const { userId, linkedExistingAccount } = await this.resolveBookingUserId(
+      authUserId,
+      body.contact,
+    )
     const schedule = await this.prisma.tourSchedule.findUnique({
       where: { id: body.tourScheduleId },
       include: {
@@ -401,6 +417,8 @@ export class BookingService {
             id: true,
             name: true,
             basePrice: true,
+            childPrice: true,
+            infantPrice: true,
             singleRoomSupplement: true,
             isActive: true,
           },
@@ -443,8 +461,13 @@ export class BookingService {
       singleRoomCount * supplementPer,
     )
 
+    const childUnit =
+      num((schedule.tour as { childPrice?: unknown }).childPrice) ??
+      unitPrice * 0.5
+    const infantUnit =
+      num((schedule.tour as { infantPrice?: unknown }).infantPrice) ?? 0
     const subPassengers =
-      unitPrice * adults + unitPrice * 0.5 * children + 0 * infants
+      unitPrice * adults + childUnit * children + infantUnit * infants
     const subtotalBeforeDiscount = subPassengers + singleRoomSupplementAmount
 
     if (singleRoomCount > 0 && supplementPer <= 0) {
@@ -554,7 +577,10 @@ export class BookingService {
     })
 
     const row = await this.getBookingRowById(bookingId)
-    return this.mapBooking(row)
+    return {
+      ...this.mapBooking(row),
+      linkedExistingAccount,
+    }
   }
 
   async cancelMyBooking(id: number, userId: number) {
@@ -622,6 +648,15 @@ export class BookingService {
       { recordCancellationApproval: true },
     )
     const updated = await this.getBookingRowById(id)
+    if (updated.userId != null) {
+      const code = `TBK${String(updated.id).padStart(6, '0')}`
+      void this.notificationService
+        .create(updated.userId, {
+          title: 'Yêu cầu hủy tour đã được chấp nhận',
+          content: `Đơn ${code} (${updated.schedule.tour.name}) đã được Admin chấp nhận hủy.`,
+        })
+        .catch(() => {})
+    }
     return this.mapBooking(updated)
   }
 
@@ -643,6 +678,15 @@ export class BookingService {
       },
       include: bookingInclude,
     })
+    if (updated.userId != null) {
+      const code = `TBK${String(updated.id).padStart(6, '0')}`
+      void this.notificationService
+        .create(updated.userId, {
+          title: 'Yêu cầu hủy tour bị từ chối',
+          content: `Yêu cầu hủy đơn ${code} (${updated.schedule.tour.name}) đã bị từ chối.`,
+        })
+        .catch(() => {})
+    }
     return this.mapBooking(updated)
   }
 
@@ -839,6 +883,21 @@ export class BookingService {
       row.tourScheduleId,
     )
     const updated = await this.getBookingRowById(id)
+    if (updated.userId != null) {
+      const code = `TBK${String(updated.id).padStart(6, '0')}`
+      const statusLabel: Record<BookingStatus, string> = {
+        PENDING: 'Chờ thanh toán',
+        CONFIRMED: 'Đã xác nhận',
+        CANCELLED: 'Đã hủy',
+        COMPLETED: 'Hoàn thành',
+      }
+      void this.notificationService
+        .create(updated.userId, {
+          title: 'Cập nhật trạng thái đặt tour',
+          content: `Đơn ${code} (${updated.schedule.tour.name}) đã chuyển sang trạng thái: ${statusLabel[updated.status]}.`,
+        })
+        .catch(() => {})
+    }
     return this.mapBooking(updated)
   }
 

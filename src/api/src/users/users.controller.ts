@@ -1,12 +1,8 @@
-import {
-  Controller,
-  ForbiddenException,
-  UseGuards,
-} from '@nestjs/common'
-
+import { Controller, ForbiddenException, UseGuards } from '@nestjs/common'
+import { TsRestHandler } from '@ts-rest/nest'
+import { Role, UserStatus } from '@prisma/client'
 import { UsersService } from './users.service'
 import { userContract } from '../../../shared/contracts/user.contract'
-import { TsRestHandler } from '@ts-rest/nest'
 import { Roles } from '../../common/decorators/roles.decorator'
 import { CurrentUser } from '../../common/decorators/current-user.decorator'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard'
@@ -14,31 +10,47 @@ import { RolesGuard } from '../../common/guards/roles.guard'
 
 @Controller('users')
 export class UsersController {
+  constructor(private readonly usersService: UsersService) {}
 
-  constructor(private readonly usersService: UsersService) { }
-
-  private mapUserForContract(user: { id: number; email: string; firstName: string | null; lastName: string | null; status: string; role: string }) {
+  private mapUserForContract(user: {
+    id: number
+    email: string
+    firstName: string | null
+    lastName: string | null
+    status: string
+    role: string
+  }) {
     return {
       id: user.id,
       email: user.email,
       firstName: user.firstName ?? null,
       lastName: user.lastName ?? null,
       status: user.status as 'ACTIVE' | 'INACTIVE' | 'BANNED',
-      role: user.role as 'ADMIN' | 'USER',
+      role: user.role as 'ADMIN' | 'STAFF' | 'USER',
     }
   }
 
-  /** Chỉ ADMIN */
+  /** ADMIN: xem toàn bộ; STAFF: chỉ xem khách hàng (USER) */
   @TsRestHandler(userContract.getUsers)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
-  getUsers() {
+  @Roles('ADMIN', 'STAFF')
+  getUsers(@CurrentUser() currentUser: { id: number; role: string }) {
     return async ({
       query,
     }: {
-      query: { page?: number; pageSize?: number }
+      query: {
+        page?: number
+        pageSize?: number
+        role?: Role
+        roles?: string
+        search?: string
+      }
     }) => {
-      const result = await this.usersService.getUsers(query)
+      const effectiveQuery =
+        currentUser.role === 'STAFF'
+          ? { ...query, role: 'USER' as Role, roles: undefined }
+          : query
+      const result = await this.usersService.getUsers(effectiveQuery)
       if (Array.isArray(result)) {
         return {
           status: 200,
@@ -57,7 +69,32 @@ export class UsersController {
     }
   }
 
-  /** USER: chỉ xem chính mình; ADMIN: xem bất kỳ */
+  /** Chỉ ADMIN tạo mới tài khoản (USER / STAFF / ADMIN) */
+  @TsRestHandler(userContract.createUser)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  createUser() {
+    return async ({
+      body,
+    }: {
+      body: {
+        email: string
+        firstName: string
+        lastName: string
+        phone?: string
+        password: string
+        role?: Role
+      }
+    }) => {
+      const created = await this.usersService.createUser(body)
+      return {
+        status: 201,
+        body: this.mapUserForContract(created),
+      }
+    }
+  }
+
+  /** USER/STAFF: chỉ xem chính mình (trừ ADMIN); ADMIN: xem bất kỳ */
   @TsRestHandler(userContract.getUserById)
   @UseGuards(JwtAuthGuard)
   getUserById(@CurrentUser() currentUser: { id: number; role: string }) {
@@ -74,17 +111,29 @@ export class UsersController {
     }
   }
 
-  /** USER: chỉ sửa profile của mình; ADMIN: sửa bất kỳ */
+  /** USER: chỉ sửa profile của mình; ADMIN: sửa bất kỳ (bao gồm role & status) */
   @TsRestHandler(userContract.updateUser)
   @UseGuards(JwtAuthGuard)
   updateUser(@CurrentUser() user: { id: number; role: string }) {
-    return async ({ params, body }: { params: { id: string }; body: { firstName?: string; lastName?: string } }) => {
+    return async ({
+      params,
+      body,
+    }: {
+      params: { id: string }
+      body: {
+        firstName?: string
+        lastName?: string
+        role?: Role
+        status?: UserStatus
+      }
+    }) => {
       const targetId = Number(params.id)
-      if (user.role !== 'ADMIN' && targetId !== user.id) {
+      const isAdmin = user.role === 'ADMIN'
+      if (!isAdmin && targetId !== user.id) {
         throw new ForbiddenException()
       }
 
-      const result = await this.usersService.updateUser(targetId, body)
+      const result = await this.usersService.updateUser(targetId, body, isAdmin)
       return {
         status: 200,
         body: this.mapUserForContract(result),

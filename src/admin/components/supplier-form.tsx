@@ -27,13 +27,14 @@ function emptyToUndef(s: string): string | undefined {
 }
 
 type Props =
-  | { mode: "create"; initial?: null }
-  | { mode: "edit"; initial: Supplier };
+  | { mode: "create"; initial?: null; onSaved?: () => void; onCancel?: () => void }
+  | { mode: "edit"; initial: Supplier; onSaved?: () => void; onCancel?: () => void };
 
 export function SupplierForm(props: Props) {
   const router = useRouter();
   const isEdit = props.mode === "edit";
   const s = isEdit ? props.initial : null;
+  const inPopup = Boolean(props.onSaved || props.onCancel);
 
   const [name, setName] = useState(s?.name ?? "");
   const [type, setType] = useState<SupplierType>(s?.type ?? "TRANSPORT");
@@ -54,6 +55,19 @@ export function SupplierForm(props: Props) {
     const nameTrim = name.trim();
     if (!nameTrim) {
       setErr("Nhập tên nhà cung cấp.");
+      return;
+    }
+    const phoneTrim = phone.trim();
+    if (phoneTrim) {
+      const normalized = phoneTrim.replace(/[\s.-]/g, "").replace(/^\+84/, "0");
+      if (!/^0[0-9]{9,10}$/.test(normalized)) {
+        setErr("Số điện thoại nhà cung cấp không hợp lệ (bắt đầu bằng 0, 10–11 số).");
+        return;
+      }
+    }
+    const emailTrim = email.trim();
+    if (emailTrim && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
+      setErr("Email nhà cung cấp không hợp lệ.");
       return;
     }
 
@@ -94,6 +108,10 @@ export function SupplierForm(props: Props) {
           return;
         }
       }
+      if (props.onSaved) {
+        props.onSaved();
+        return;
+      }
       router.push("/suppliers");
       router.refresh();
     } finally {
@@ -107,17 +125,23 @@ export function SupplierForm(props: Props) {
   return (
     <form
       onSubmit={onSubmit}
-      className="mx-auto max-w-3xl space-y-5 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm ring-1 ring-slate-900/[0.04]"
+      className={
+        inPopup
+          ? "space-y-5"
+          : "mx-auto max-w-3xl space-y-5 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm ring-1 ring-slate-900/[0.04]"
+      }
     >
-      <div>
-        <Link
-          href="/suppliers"
-          className="inline-flex items-center gap-2 text-sm text-slate-600 hover:text-sky-600"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Quay lại danh sách
-        </Link>
-      </div>
+      {!inPopup ? (
+        <div>
+          <Link
+            href="/suppliers"
+            className="inline-flex items-center gap-2 text-sm text-slate-600 hover:text-sky-600"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Quay lại danh sách
+          </Link>
+        </div>
+      ) : null}
 
       {err ? (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -241,12 +265,22 @@ export function SupplierForm(props: Props) {
           <Save className="h-4 w-4" />
           {saving ? "Đang lưu…" : isEdit ? "Cập nhật" : "Tạo mới"}
         </button>
-        <Link
-          href="/suppliers"
-          className="inline-flex items-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-        >
-          Hủy
-        </Link>
+        {props.onCancel ? (
+          <button
+            type="button"
+            onClick={props.onCancel}
+            className="inline-flex items-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Hủy
+          </button>
+        ) : (
+          <Link
+            href="/suppliers"
+            className="inline-flex items-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Hủy
+          </Link>
+        )}
       </div>
     </form>
   );

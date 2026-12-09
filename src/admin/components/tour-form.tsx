@@ -22,6 +22,7 @@ import type {
   TransportType,
   VehicleType,
   MealType,
+  TourTagRow,
   UpdateTourInput,
 } from "@/lib/api-types";
 import {
@@ -33,6 +34,7 @@ import {
   addTourTransport,
   createTour,
   fetchSuppliers,
+  fetchTourTags,
   removeItineraryAccommodation,
   removeItineraryMeal,
   removeTourImage,
@@ -58,6 +60,7 @@ type Fields = {
   destinationLocationId: string;
   durationDays: string;
   basePrice: string;
+  singleRoomSupplement: string;
   maxPeople: string;
   thumbnailUrl: string;
   tourLine: string;
@@ -198,6 +201,7 @@ function buildInitialFields(
       destinationLocationId: l1,
       durationDays: "",
       basePrice: "",
+      singleRoomSupplement: "",
       maxPeople: "",
       thumbnailUrl: "",
       tourLine: "STANDARD",
@@ -218,6 +222,10 @@ function buildInitialFields(
     durationDays:
       initial.durationDays != null ? String(initial.durationDays) : "",
     basePrice: initial.basePrice != null ? String(initial.basePrice) : "",
+    singleRoomSupplement:
+      initial.singleRoomSupplement != null
+        ? String(initial.singleRoomSupplement)
+        : "",
     maxPeople: initial.maxPeople != null ? String(initial.maxPeople) : "",
     thumbnailUrl: initial.thumbnailUrl ?? "",
     tourLine: initial.tourLine ?? "STANDARD",
@@ -285,9 +293,25 @@ export function TourForm({
 }: TourFormProps) {
   const router = useRouter();
   const [locationList, setLocationList] = useState<LocationRow[]>(locations);
+  const [allTags, setAllTags] = useState<TourTagRow[]>([]);
+  const [selectedTagIds, setSelectedTagIds] = useState<number[]>(
+    () => initialDetail?.tags?.map((t) => t.id) ?? [],
+  );
   useEffect(() => {
     setLocationList(locations);
   }, [locations]);
+  useEffect(() => {
+    setSelectedTagIds(initialDetail?.tags?.map((t) => t.id) ?? []);
+  }, [initialDetail]);
+  useEffect(() => {
+    let cancelled = false;
+    void fetchTourTags().then((res) => {
+      if (!cancelled && res.ok) setAllTags(res.data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [fields, setFields] = useState<Fields>(() =>
     buildInitialFields(initialDetail, locations),
   );
@@ -451,6 +475,8 @@ export function TourForm({
     }
 
     const schedulesToCreate: CreateTourScheduleInput[] = [];
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
     for (const d of scheduleDrafts) {
       if (isEmptyScheduleDraft(d)) continue;
       if (!d.startDate || !d.endDate) {
@@ -463,24 +489,48 @@ export function TourForm({
         setErr("Lịch khởi hành: ngày không hợp lệ.");
         return;
       }
+      if (start.getTime() < todayStart.getTime()) {
+        setErr("Lịch khởi hành mới: ngày bắt đầu không được ở quá khứ.");
+        return;
+      }
+      if (end.getTime() < start.getTime()) {
+        setErr("Lịch khởi hành: ngày kết thúc phải sau hoặc bằng ngày bắt đầu.");
+        return;
+      }
 
       const a = parseOptionalNumberInt(d.availableSeats);
       if (!a.ok) {
-        setErr(`Lịch khởi hành: availableSeats - ${a.error}`);
+        setErr(`Lịch khởi hành: Số chỗ tối đa - ${a.error}`);
+        return;
+      }
+      if (a.value != null && a.value < 1) {
+        setErr("Lịch khởi hành: Số chỗ tối đa phải >= 1.");
         return;
       }
       const b = parseOptionalNumberInt(d.bookedSeats);
       if (!b.ok) {
-        setErr(`Lịch khởi hành: bookedSeats - ${b.error}`);
+        setErr(`Lịch khởi hành: Số chỗ đã đặt - ${b.error}`);
+        return;
+      }
+      if (b.value != null && b.value < 0) {
+        setErr("Lịch khởi hành: Số chỗ đã đặt không được âm.");
+        return;
+      }
+      if (a.value != null && b.value != null && b.value > a.value) {
+        setErr("Lịch khởi hành: Số chỗ đã đặt không được vượt quá tổng số chỗ.");
         return;
       }
       const p = parseOptionalNumberFloat(d.priceOverride);
       if (!p.ok) {
-        setErr(`Lịch khởi hành: priceOverride - ${p.error}`);
+        setErr(`Lịch khởi hành: Giá riêng - ${p.error}`);
+        return;
+      }
+      if (p.value != null && p.value < 0) {
+        setErr("Lịch khởi hành: Giá riêng không được âm.");
         return;
       }
 
-      const status = d.status.trim() || undefined;
+      const status = d.status.trim() || "OPEN";
       schedulesToCreate.push({
         startDate: start.toISOString(),
         endDate: end.toISOString(),
@@ -489,6 +539,15 @@ export function TourForm({
         priceOverride: p.value,
         status,
       });
+    }
+
+    if (mode === "create" && schedulesToCreate.length < 1) {
+      setErr("Mỗi tour phải có ít nhất 1 lịch khởi hành.");
+      return;
+    }
+    if (mode === "edit" && localSchedules.length + schedulesToCreate.length < 1) {
+      setErr("Tour phải giữ lại hoặc thêm ít nhất 1 lịch khởi hành.");
+      return;
     }
 
     const itinerariesToCreate: CreateTourItineraryInput[] = [];
@@ -521,6 +580,9 @@ export function TourForm({
             ? Number(fields.durationDays)
             : undefined,
           basePrice: fields.basePrice ? Number(fields.basePrice) : undefined,
+          singleRoomSupplement: fields.singleRoomSupplement
+            ? Number(fields.singleRoomSupplement)
+            : undefined,
           maxPeople: fields.maxPeople ? Number(fields.maxPeople) : undefined,
           thumbnailUrl: fields.thumbnailUrl.trim() || undefined,
           tourLine: fields.tourLine as TourLine,
@@ -532,6 +594,7 @@ export function TourForm({
           cancellationPolicy: fields.cancellationPolicy.trim() || undefined,
           schedules: schedulesToCreate.length ? schedulesToCreate : undefined,
           itineraries: itinerariesToCreate.length ? itinerariesToCreate : undefined,
+          tagIds: selectedTagIds.length ? selectedTagIds : undefined,
           images: pendingGallery.length
             ? pendingGallery.map((p) => ({ imageUrl: p.imageUrl }))
             : undefined,
@@ -561,6 +624,9 @@ export function TourForm({
           ? Number(fields.durationDays)
           : null,
         basePrice: fields.basePrice ? Number(fields.basePrice) : null,
+        singleRoomSupplement: fields.singleRoomSupplement
+          ? Number(fields.singleRoomSupplement)
+          : null,
         maxPeople: fields.maxPeople ? Number(fields.maxPeople) : null,
         thumbnailUrl: fields.thumbnailUrl.trim() || null,
         tourLine: fields.tourLine as TourLine | null,
@@ -570,6 +636,7 @@ export function TourForm({
         inclusions: fields.inclusions.trim() || null,
         exclusions: fields.exclusions.trim() || null,
         cancellationPolicy: fields.cancellationPolicy.trim() || null,
+        tagIds: selectedTagIds,
       };
       const res = await updateTour(tourId, body);
       if (!res.ok) {
@@ -640,23 +707,43 @@ export function TourForm({
       setErr("Lịch khởi hành: ngày không hợp lệ.");
       return;
     }
+    if (end.getTime() < start.getTime()) {
+      setErr("Lịch khởi hành: ngày kết thúc phải sau hoặc bằng ngày bắt đầu.");
+      return;
+    }
 
     setErr(null);
     setMutating(true);
     try {
       const a = parseOptionalNumberInt(scheduleEditDraft.availableSeats);
       if (!a.ok) {
-        setErr(`Lịch khởi hành: availableSeats - ${a.error}`);
+        setErr(`Lịch khởi hành: Số chỗ tối đa - ${a.error}`);
+        return;
+      }
+      if (a.value != null && a.value < 1) {
+        setErr("Lịch khởi hành: Số chỗ tối đa phải >= 1.");
         return;
       }
       const b = parseOptionalNumberInt(scheduleEditDraft.bookedSeats);
       if (!b.ok) {
-        setErr(`Lịch khởi hành: bookedSeats - ${b.error}`);
+        setErr(`Lịch khởi hành: Số chỗ đã đặt - ${b.error}`);
+        return;
+      }
+      if (b.value != null && b.value < 0) {
+        setErr("Lịch khởi hành: Số chỗ đã đặt không được âm.");
+        return;
+      }
+      if (a.value != null && b.value != null && b.value > a.value) {
+        setErr("Lịch khởi hành: Số chỗ đã đặt không được vượt quá tổng số chỗ.");
         return;
       }
       const p = parseOptionalNumberFloat(scheduleEditDraft.priceOverride);
       if (!p.ok) {
-        setErr(`Lịch khởi hành: priceOverride - ${p.error}`);
+        setErr(`Lịch khởi hành: Giá riêng - ${p.error}`);
+        return;
+      }
+      if (p.value != null && p.value < 0) {
+        setErr("Lịch khởi hành: Giá riêng không được âm.");
         return;
       }
 
@@ -1101,37 +1188,39 @@ export function TourForm({
             className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-slate-900"
           />
         </div>
+        <div className="sm:col-span-2 grid gap-4 sm:grid-cols-2">
+          <AdminLocationPicker
+            label="Điểm khởi hành *"
+            value={fields.departureLocationId}
+            locations={locationList}
+            onChange={(v) => set("departureLocationId", v)}
+            onLocationAdded={(loc) =>
+              setLocationList((prev) =>
+                prev.some((x) => x.id === loc.id) ? prev : [...prev, loc],
+              )
+            }
+          />
+          <AdminLocationPicker
+            label="Điểm đến *"
+            value={fields.destinationLocationId}
+            locations={locationList}
+            onChange={(v) => set("destinationLocationId", v)}
+            onLocationAdded={(loc) =>
+              setLocationList((prev) =>
+                prev.some((x) => x.id === loc.id) ? prev : [...prev, loc],
+              )
+            }
+          />
+        </div>
         <div>
           <label className="mb-1.5 block text-sm text-slate-600">Slug</label>
           <input
             value={fields.slug}
             onChange={(e) => set("slug", e.target.value)}
-            placeholder="tour-mien-tay"
+            placeholder="tour-mien-bac"
             className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-slate-900"
           />
         </div>
-        <AdminLocationPicker
-          label="Điểm khởi hành *"
-          value={fields.departureLocationId}
-          locations={locationList}
-          onChange={(v) => set("departureLocationId", v)}
-          onLocationAdded={(loc) =>
-            setLocationList((prev) =>
-              prev.some((x) => x.id === loc.id) ? prev : [...prev, loc],
-            )
-          }
-        />
-        <AdminLocationPicker
-          label="Điểm đến *"
-          value={fields.destinationLocationId}
-          locations={locationList}
-          onChange={(v) => set("destinationLocationId", v)}
-          onLocationAdded={(loc) =>
-            setLocationList((prev) =>
-              prev.some((x) => x.id === loc.id) ? prev : [...prev, loc],
-            )
-          }
-        />
         <div>
           <label className="mb-1.5 block text-sm text-slate-600">
             Số ngày
@@ -1146,13 +1235,43 @@ export function TourForm({
         </div>
         <div>
           <label className="mb-1.5 block text-sm text-slate-600">
-            Giá cơ bản (VND)
+            Giá cơ bản / Người lớn (VND)
           </label>
           <input
             type="number"
             min={0}
             value={fields.basePrice}
             onChange={(e) => set("basePrice", e.target.value)}
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-slate-900"
+          />
+          {fields.basePrice && Number(fields.basePrice) > 0 ? (
+            <p className="mt-1 text-xs text-slate-500">
+              Trẻ em (5–11t):{" "}
+              <strong className="text-slate-700">
+                {new Intl.NumberFormat("vi-VN").format(
+                  Math.round(Number(fields.basePrice) * 0.5),
+                )}
+                đ
+              </strong>{" "}
+              (50%) · Em bé (&lt;2t):{" "}
+              <strong className="text-emerald-700">Miễn phí (0đ)</strong>
+            </p>
+          ) : (
+            <p className="mt-1 text-xs text-slate-400">
+              Quy tắc tự động: Trẻ em (5–11t) = 50% giá · Em bé (&lt;2t) = 0đ
+            </p>
+          )}
+        </div>
+        <div>
+          <label className="mb-1.5 block text-sm text-slate-600">
+            Phụ thu phòng đơn (VND / suất)
+          </label>
+          <input
+            type="number"
+            min={0}
+            value={fields.singleRoomSupplement}
+            onChange={(e) => set("singleRoomSupplement", e.target.value)}
+            placeholder="VD: 500000 (bỏ trống nếu không áp dụng)"
             className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-slate-900"
           />
         </div>
@@ -1357,6 +1476,38 @@ export function TourForm({
             className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-slate-900"
           />
         </div>
+        {allTags.length > 0 ? (
+          <div className="sm:col-span-2">
+            <label className="mb-1.5 block text-sm text-slate-600">
+              Danh mục / Nhãn tour
+            </label>
+            <div className="flex flex-wrap gap-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+              {allTags.map((tag) => {
+                const checked = selectedTagIds.includes(tag.id);
+                return (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    onClick={() =>
+                      setSelectedTagIds((prev) =>
+                        checked
+                          ? prev.filter((id) => id !== tag.id)
+                          : [...prev, tag.id],
+                      )
+                    }
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                      checked
+                        ? "bg-sky-600 text-white shadow-xs"
+                        : "border border-slate-200 bg-white text-slate-700 hover:border-sky-300"
+                    }`}
+                  >
+                    {tag.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 sm:col-span-2">
           <div className="flex items-center gap-2">
             <input
@@ -1780,8 +1931,8 @@ export function TourForm({
                 <label className="mb-1 block text-xs text-slate-600">
                   Trạng thái
                 </label>
-                <input
-                  value={scheduleEditDraft.status}
+                <select
+                  value={scheduleEditDraft.status || "OPEN"}
                   onChange={(e) =>
                     setScheduleEditDraft((prev) => ({
                       ...prev,
@@ -1789,7 +1940,12 @@ export function TourForm({
                     }))
                   }
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900"
-                />
+                >
+                  <option value="OPEN">OPEN (Mở bán)</option>
+                  <option value="CLOSED">CLOSED (Đóng)</option>
+                  <option value="FULL">FULL (Hết chỗ)</option>
+                  <option value="CANCELLED">CANCELLED (Đã hủy)</option>
+                </select>
               </div>
             </div>
 
@@ -2119,8 +2275,8 @@ export function TourForm({
                       <label className="mb-1 block text-xs text-slate-600">
                         Trạng thái
                       </label>
-                      <input
-                        value={d.status}
+                      <select
+                        value={d.status || "OPEN"}
                         onChange={(e) =>
                           setScheduleDrafts((prev) =>
                             prev.map((x, i) =>
@@ -2129,7 +2285,12 @@ export function TourForm({
                           )
                         }
                         className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900"
-                      />
+                      >
+                        <option value="OPEN">OPEN (Mở bán)</option>
+                        <option value="CLOSED">CLOSED (Đóng)</option>
+                        <option value="FULL">FULL (Hết chỗ)</option>
+                        <option value="CANCELLED">CANCELLED (Đã hủy)</option>
+                      </select>
                     </div>
                   </div>
                 </div>

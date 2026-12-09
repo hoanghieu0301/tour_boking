@@ -18,6 +18,7 @@ enum UserStatus {
 
 enum Role {
   ADMIN
+  STAFF
   USER
 }
 
@@ -267,6 +268,10 @@ model Tour {
 
   durationDays Int?
   basePrice Decimal?
+  /// Giá trẻ em (5–11 tuổi). Null = tự tính 50% giá người lớn
+  childPrice Decimal? @db.Decimal(12, 2)
+  /// Giá em bé (<2 tuổi). Null = 0đ (miễn phí)
+  infantPrice Decimal? @db.Decimal(12, 2)
   maxPeople Int?
 
   thumbnailUrl String?
@@ -742,4 +747,24 @@ model UserBehavior {
 
   user User @relation(fields: [userId], references: [id])
   tour Tour @relation(fields: [tourId], references: [id])
+}
+
+//////////////////////////////////////////////////
+// NEWS (Tin tức / Cẩm nang du lịch)
+//////////////////////////////////////////////////
+
+model NewsArticle {
+  id           Int       @id @default(autoincrement())
+  title        String
+  slug         String    @unique
+  summary      String?   @db.Text
+  content      String    @db.Text
+  thumbnailUrl String?
+  category     String?
+  isPublished  Boolean   @default(true)
+  publishedAtUtc DateTime? @default(now())
+  createdAtUtc DateTime  @default(now())
+  updatedAtUtc DateTime  @updatedAt
+
+  @@index([isPublished, publishedAtUtc])
 }

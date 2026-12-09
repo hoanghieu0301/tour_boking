@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AdminHeader } from "@/components/admin-header";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2, X } from "lucide-react";
 import type { Supplier } from "@/lib/api-types";
 import {
   deleteSupplier,
@@ -11,6 +11,7 @@ import {
   unwrapSupplierList,
 } from "@/lib/admin-api";
 import { AdminPagination } from "@/components/admin-pagination";
+import { SupplierForm } from "@/components/supplier-form";
 import { errorMessage } from "@/lib/format";
 
 export default function AdminSuppliersPage() {
@@ -21,6 +22,9 @@ export default function AdminSuppliersPage() {
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [popup, setPopup] = useState<
+    null | { mode: "create" } | { mode: "edit"; supplier: Supplier }
+  >(null);
 
   const load = useCallback(async () => {
     setErr(null);
@@ -67,13 +71,14 @@ export default function AdminSuppliersPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-slate-600">
           </p>
-          <Link
-            href="/suppliers/new"
+          <button
+            type="button"
+            onClick={() => setPopup({ mode: "create" })}
             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-md transition hover:from-sky-500 hover:to-indigo-500"
           >
             <Plus className="h-4 w-4" />
             Thêm mới
-          </Link>
+          </button>
         </div>
         {err ? (
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -124,13 +129,14 @@ export default function AdminSuppliersPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1">
-                        <Link
-                          href={`/suppliers/${s.id}/edit`}
+                        <button
+                          type="button"
+                          onClick={() => setPopup({ mode: "edit", supplier: s })}
                           className="inline-flex rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-sky-600"
                           aria-label="Sửa"
                         >
                           <Pencil className="h-4 w-4" />
-                        </Link>
+                        </button>
                         <button
                           type="button"
                           disabled={deletingId === s.id}
@@ -161,6 +167,54 @@ export default function AdminSuppliersPage() {
           </div>
         )}
       </main>
+
+      {popup ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+          onMouseDown={() => setPopup(null)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+              <h2 className="text-lg font-semibold text-slate-900">
+                {popup.mode === "create"
+                  ? "Thêm mới nhà cung cấp"
+                  : `Sửa nhà cung cấp: ${popup.supplier.name}`}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPopup(null)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Đóng"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            {popup.mode === "create" ? (
+              <SupplierForm
+                mode="create"
+                onSaved={() => {
+                  setPopup(null);
+                  void load();
+                }}
+                onCancel={() => setPopup(null)}
+              />
+            ) : (
+              <SupplierForm
+                mode="edit"
+                initial={popup.supplier}
+                onSaved={() => {
+                  setPopup(null);
+                  void load();
+                }}
+                onCancel={() => setPopup(null)}
+              />
+            )}
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { Controller, UseGuards } from '@nestjs/common'
+﻿import { Controller, UseGuards } from '@nestjs/common'
 import { TsRestHandler } from '@ts-rest/nest'
 import { supplierContract } from '../../../shared/contracts/supplier.contract'
 import { SupplierService } from './supplier.service'
@@ -12,7 +12,7 @@ export class SupplierController {
 
   @TsRestHandler(supplierContract.getSuppliers)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   getSuppliers() {
     return async ({ query }: { query: any }) => {
       const body = await this.supplierService.getSuppliers(query)
@@ -22,7 +22,7 @@ export class SupplierController {
 
   @TsRestHandler(supplierContract.getSupplierById)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   getSupplierById() {
     return async ({ params }: { params: { id: string } }) => {
       const body = await this.supplierService.getSupplierById(Number(params.id))
@@ -32,7 +32,7 @@ export class SupplierController {
 
   @TsRestHandler(supplierContract.createSupplier)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   createSupplier() {
     return async ({ body }: { body: any }) => {
       const result = await this.supplierService.createSupplier(body)
@@ -42,7 +42,7 @@ export class SupplierController {
 
   @TsRestHandler(supplierContract.updateSupplier)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   updateSupplier() {
     return async ({
       params,
@@ -61,7 +61,7 @@ export class SupplierController {
 
   @TsRestHandler(supplierContract.deleteSupplier)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   deleteSupplier() {
     return async ({ params }: { params: { id: string } }) => {
       const result = await this.supplierService.deleteSupplier(Number(params.id))

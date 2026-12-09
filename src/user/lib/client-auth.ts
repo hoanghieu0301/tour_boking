@@ -53,6 +53,10 @@ export async function postVerifyEmail(token: string) {
   );
 }
 
+export async function postResendVerification(email: string) {
+  return postJson<{ message: string }>("/auth/resend-verification", { email });
+}
+
 export async function postForgotPassword(email: string) {
   return postJson<{ message: string }>("/auth/forgot-password", { email });
 }

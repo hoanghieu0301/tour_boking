@@ -98,20 +98,24 @@ export class AdminDashboardService {
     }
   }
 
-  async getStats(q: {
+  private async resolveRangeAndSeries(q: {
     granularity: DashboardGranularity
     start?: string
     end?: string
     year?: string
     yearFrom?: string
     yearTo?: string
-  }) {
+  }): Promise<{
+    rangeStart: Date
+    rangeEnd: Date
+    revenueSeries: RevenueSeriesPoint[]
+  }> {
     const g = q.granularity
     const now = new Date()
 
     let rangeStart: Date
     let rangeEnd: Date
-    const revenueSeries: RevenueSeriesPoint[] = []
+    const buckets: Array<{ key: string; label: string }> = []
 
     if (g === 'day') {
       const startStr = q.start
@@ -136,13 +140,9 @@ export class AdminDashboardService {
         const y = cur.getUTCFullYear()
         const m = cur.getUTCMonth()
         const d = cur.getUTCDate()
-        const ks = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-        const dayStart = ymdUtc(y, m, d)
-        const dayEnd = endOfDayUtc(y, m, d)
-        const b = await this.bucketStats(dayStart, dayEnd)
-        revenueSeries.push({
+        buckets.push({
+          key: `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
           label: `${String(d).padStart(2, '0')}/${String(m + 1).padStart(2, '0')}`,
-          ...b,
         })
         cur = new Date(cur.getTime() + 24 * 60 * 60 * 1000)
       }
@@ -155,12 +155,9 @@ export class AdminDashboardService {
       rangeEnd = endOfDayUtc(year, 11, 31)
 
       for (let m0 = 0; m0 < 12; m0++) {
-        const ms = ymdUtc(year, m0, 1)
-        const me = endOfDayUtc(year, m0, new Date(Date.UTC(year, m0 + 1, 0)).getUTCDate())
-        const b = await this.bucketStats(ms, me)
-        revenueSeries.push({
+        buckets.push({
+          key: `${year}-${String(m0 + 1).padStart(2, '0')}`,
           label: `T${m0 + 1}`,
-          ...b,
         })
       }
     } else {
@@ -173,15 +170,85 @@ export class AdminDashboardService {
       rangeEnd = endOfDayUtc(yt, 11, 31)
 
       for (let y = yf; y <= yt; y++) {
-        const ys = ymdUtc(y, 0, 1)
-        const ye = endOfDayUtc(y, 11, 31)
-        const b = await this.bucketStats(ys, ye)
-        revenueSeries.push({
+        buckets.push({
+          key: String(y),
           label: String(y),
-          ...b,
         })
       }
     }
+
+    // 2 truy vấn song song thay vì N*3 truy vấn tuần tự trong vòng lặp
+    const [paidPayments, createdBookings] = await Promise.all([
+      this.prisma.payment.findMany({
+        where: {
+          status: PaymentStatus.SUCCESS,
+          paidAtUtc: { gte: rangeStart, lte: rangeEnd },
+        },
+        select: { paidAtUtc: true, amount: true },
+      }),
+      this.prisma.booking.findMany({
+        where: {
+          bookingDateUtc: { gte: rangeStart, lte: rangeEnd },
+        },
+        select: { bookingDateUtc: true },
+      }),
+    ])
+
+    const bucketKey = (dt: Date): string => {
+      const y = dt.getUTCFullYear()
+      const m = String(dt.getUTCMonth() + 1).padStart(2, '0')
+      const d = String(dt.getUTCDate()).padStart(2, '0')
+      if (g === 'day') return `${y}-${m}-${d}`
+      if (g === 'month') return `${y}-${m}`
+      return String(y)
+    }
+
+    const agg = new Map<string, { revenueVnd: number; bookingCount: number; paymentSuccessCount: number }>()
+    for (const b of buckets) {
+      agg.set(b.key, { revenueVnd: 0, bookingCount: 0, paymentSuccessCount: 0 })
+    }
+    for (const p of paidPayments) {
+      if (!p.paidAtUtc) continue
+      const row = agg.get(bucketKey(p.paidAtUtc))
+      if (row) {
+        row.revenueVnd += num(p.amount)
+        row.paymentSuccessCount += 1
+      }
+    }
+    for (const bk of createdBookings) {
+      if (!bk.bookingDateUtc) continue
+      const row = agg.get(bucketKey(bk.bookingDateUtc))
+      if (row) row.bookingCount += 1
+    }
+
+    const revenueSeries: RevenueSeriesPoint[] = buckets.map((b) => {
+      const row = agg.get(b.key)!
+      const conversionRatePercent =
+        row.bookingCount > 0
+          ? Math.min(100, Math.round((row.paymentSuccessCount / row.bookingCount) * 1000) / 10)
+          : 0
+      return {
+        label: b.label,
+        revenueVnd: row.revenueVnd,
+        bookingCount: row.bookingCount,
+        paymentSuccessCount: row.paymentSuccessCount,
+        conversionRatePercent,
+      }
+    })
+
+    return { rangeStart, rangeEnd, revenueSeries }
+  }
+
+  async getStats(q: {
+    granularity: DashboardGranularity
+    start?: string
+    end?: string
+    year?: string
+    yearFrom?: string
+    yearTo?: string
+  }) {
+    const g = q.granularity
+    const { rangeStart, rangeEnd, revenueSeries } = await this.resolveRangeAndSeries(q)
 
     const payWhere: Prisma.PaymentWhereInput = {
       status: PaymentStatus.SUCCESS,
@@ -407,6 +474,211 @@ export class AdminDashboardService {
       toursByRegion,
       supplierCountByType,
       topTours,
+    }
+  }
+
+  /** Báo cáo thống kê chuyên sâu cho trang /statistics */
+  async getReport(q: {
+    granularity: DashboardGranularity
+    start?: string
+    end?: string
+    year?: string
+    yearFrom?: string
+    yearTo?: string
+  }) {
+    const { rangeStart, rangeEnd, revenueSeries } = await this.resolveRangeAndSeries(q)
+
+    const [payments, bookings] = await Promise.all([
+      this.prisma.payment.findMany({
+        where: {
+          status: PaymentStatus.SUCCESS,
+          paidAtUtc: { gte: rangeStart, lte: rangeEnd },
+        },
+        select: {
+          amount: true,
+          paymentGateway: true,
+          paymentMethod: true,
+          bookingId: true,
+          booking: {
+            select: {
+              schedule: {
+                select: {
+                  tour: { select: { id: true, name: true } },
+                },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.booking.findMany({
+        where: {
+          bookingDateUtc: { gte: rangeStart, lte: rangeEnd },
+        },
+        select: {
+          id: true,
+          status: true,
+          totalAmount: true,
+          discountCode: true,
+          discountAmount: true,
+          numberOfPeople: true,
+          passengers: {
+            select: { ageCategory: true },
+          },
+          schedule: {
+            select: {
+              tour: { select: { id: true, name: true } },
+            },
+          },
+        },
+      }),
+    ])
+
+    const totalRevenueVnd = payments.reduce((s, p) => s + num(p.amount), 0)
+    const totalBookings = bookings.length
+    const cancelledCount = bookings.filter((b) => b.status === BookingStatus.CANCELLED).length
+    const confirmedOrCompleted = bookings.filter(
+      (b) => b.status === BookingStatus.CONFIRMED || b.status === BookingStatus.COMPLETED,
+    )
+    const avgOrderValueVnd =
+      payments.length > 0 ? Math.round(totalRevenueVnd / payments.length) : 0
+    const cancellationRatePercent =
+      totalBookings > 0
+        ? Math.round((cancelledCount / totalBookings) * 1000) / 10
+        : 0
+
+    // Doanh thu theo phương thức thanh toán
+    const gatewayMap = new Map<string, { count: number; revenueVnd: number }>()
+    for (const p of payments) {
+      const key = p.paymentGateway || p.paymentMethod || 'OTHER'
+      const cur = gatewayMap.get(key) ?? { count: 0, revenueVnd: 0 }
+      cur.count += 1
+      cur.revenueVnd += num(p.amount)
+      gatewayMap.set(key, cur)
+    }
+    const revenueByGateway = Array.from(gatewayMap.entries())
+      .map(([gateway, v]) => ({ gateway, ...v }))
+      .sort((a, b) => b.revenueVnd - a.revenueVnd)
+
+    // Cơ cấu hành khách theo độ tuổi (tính trên đơn không bị hủy)
+    const passengerCounts = { ADULT: 0, CHILD: 0, INFANT: 0 }
+    let totalPassengers = 0
+    for (const b of bookings) {
+      if (b.status === BookingStatus.CANCELLED) continue
+      if (b.passengers.length > 0) {
+        for (const pax of b.passengers) {
+          if (pax.ageCategory === 'CHILD') passengerCounts.CHILD += 1
+          else if (pax.ageCategory === 'INFANT') passengerCounts.INFANT += 1
+          else passengerCounts.ADULT += 1
+          totalPassengers += 1
+        }
+      } else {
+        const n = b.numberOfPeople ?? 0
+        passengerCounts.ADULT += n
+        totalPassengers += n
+      }
+    }
+
+    // Top 10 tour theo doanh thu thực thu (từ Payment SUCCESS) + số đơn/khách
+    const tourMap = new Map<
+      number,
+      { tourId: number; tourName: string; bookingCount: number; passengerCount: number; revenueVnd: number }
+    >()
+    for (const b of confirmedOrCompleted) {
+      const t = b.schedule?.tour
+      if (!t) continue
+      const cur = tourMap.get(t.id) ?? {
+        tourId: t.id,
+        tourName: t.name,
+        bookingCount: 0,
+        passengerCount: 0,
+        revenueVnd: 0,
+      }
+      cur.bookingCount += 1
+      cur.passengerCount += b.numberOfPeople ?? 0
+      tourMap.set(t.id, cur)
+    }
+    for (const p of payments) {
+      const t = p.booking?.schedule?.tour
+      if (!t) continue
+      const cur = tourMap.get(t.id) ?? {
+        tourId: t.id,
+        tourName: t.name,
+        bookingCount: 0,
+        passengerCount: 0,
+        revenueVnd: 0,
+      }
+      cur.revenueVnd += num(p.amount)
+      tourMap.set(t.id, cur)
+    }
+    const topToursByRevenue = Array.from(tourMap.values())
+      .map((t) => ({
+        ...t,
+        avgOrderValueVnd: t.bookingCount > 0 ? Math.round(t.revenueVnd / t.bookingCount) : 0,
+      }))
+      .sort((a, b) => b.revenueVnd - a.revenueVnd || b.bookingCount - a.bookingCount)
+      .slice(0, 10)
+
+    // Hiệu quả mã giảm giá
+    const voucherMap = new Map<
+      string,
+      { code: string; usedCount: number; totalDiscountVnd: number; revenueAfterDiscountVnd: number }
+    >()
+    let totalDiscountGrantedVnd = 0
+    for (const b of bookings) {
+      if (b.status === BookingStatus.CANCELLED || !b.discountCode) continue
+      const disc = num(b.discountAmount)
+      totalDiscountGrantedVnd += disc
+      const cur = voucherMap.get(b.discountCode) ?? {
+        code: b.discountCode,
+        usedCount: 0,
+        totalDiscountVnd: 0,
+        revenueAfterDiscountVnd: 0,
+      }
+      cur.usedCount += 1
+      cur.totalDiscountVnd += disc
+      cur.revenueAfterDiscountVnd += num(b.totalAmount)
+      voucherMap.set(b.discountCode, cur)
+    }
+    const voucherPerformance = Array.from(voucherMap.values()).sort(
+      (a, b) => b.usedCount - a.usedCount || b.totalDiscountVnd - a.totalDiscountVnd,
+    )
+
+    // Trạng thái booking
+    const statusMap = new Map<string, number>()
+    for (const b of bookings) {
+      statusMap.set(b.status, (statusMap.get(b.status) ?? 0) + 1)
+    }
+    const bookingStatusBreakdown = Array.from(statusMap.entries()).map(([status, count]) => ({
+      status,
+      count,
+    }))
+
+    return {
+      range: {
+        startUtc: rangeStart.toISOString(),
+        endUtc: rangeEnd.toISOString(),
+      },
+      granularity: q.granularity,
+      kpi: {
+        totalRevenueVnd,
+        totalBookings,
+        paidTransactionsCount: payments.length,
+        avgOrderValueVnd,
+        totalPassengers,
+        cancelledCount,
+        cancellationRatePercent,
+        totalDiscountGrantedVnd,
+      },
+      revenueSeries,
+      revenueByGateway,
+      passengerBreakdown: [
+        { ageType: 'ADULT', label: 'Người lớn', count: passengerCounts.ADULT },
+        { ageType: 'CHILD', label: 'Trẻ em', count: passengerCounts.CHILD },
+        { ageType: 'INFANT', label: 'Em bé', count: passengerCounts.INFANT },
+      ],
+      bookingStatusBreakdown,
+      topToursByRevenue,
+      voucherPerformance,
     }
   }
 }

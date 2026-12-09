@@ -20,10 +20,30 @@ export default function RegisterPage() {
     const fd = new FormData(e.currentTarget);
     const firstName = String(fd.get("firstName") ?? "").trim();
     const lastName = String(fd.get("lastName") ?? "").trim();
-    const emailVal = String(fd.get("email") ?? "").trim();
-    const phone = String(fd.get("phone") ?? "").trim();
-    const passwordVal = String(fd.get("password") ?? "");
-    const passwordConfirm = String(fd.get("passwordConfirm") ?? "");
+    const emailVal = String(fd.get("email") ?? "").trim().toLowerCase();
+    const rawPhone = String(fd.get("phone") ?? "").trim();
+    const passwordVal = String(fd.get("password") ?? "").trim();
+    const passwordConfirm = String(fd.get("passwordConfirm") ?? "").trim();
+
+    if (!lastName || !firstName) {
+      setErr("Vui lòng nhập đầy đủ họ và tên.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+      setErr("Email không đúng định dạng.");
+      return;
+    }
+    let phone = rawPhone.replace(/[\s.-]/g, "");
+    if (phone.startsWith("+84")) phone = `0${phone.slice(3)}`;
+    else if (phone.startsWith("84") && phone.length >= 10) phone = `0${phone.slice(2)}`;
+    if (!/^0[0-9]{9,10}$/.test(phone)) {
+      setErr("Số điện thoại Việt Nam không hợp lệ (bắt đầu bằng 0, 10–11 số).");
+      return;
+    }
+    if (passwordVal.length < 8) {
+      setErr("Mật khẩu phải có ít nhất 8 ký tự.");
+      return;
+    }
     if (passwordVal !== passwordConfirm) {
       setErr("Mật khẩu xác nhận không khớp.");
       return;
@@ -42,7 +62,12 @@ export default function RegisterPage() {
         setDone({ message: res.data.message, email: res.data.email });
         return;
       }
-      setErr(errorMessage(res.body));
+      setErr(
+        errorMessage(
+          "body" in res ? res.body : undefined,
+          "networkError" in res ? res.networkError : false,
+        ),
+      );
     } catch {
       setErr("Không kết nối được API. Kiểm tra NEXT_PUBLIC_API_URL và backend.");
     } finally {

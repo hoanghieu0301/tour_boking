@@ -45,7 +45,11 @@ export class AuthService {
 
   /** Đăng ký công khai — luôn là USER; kích hoạt sau khi xác nhận email. */
   async register(body: RegisterPublicRequest) {
-    const { email, firstName, lastName, phone, password } = body
+    const email = body.email.trim().toLowerCase()
+    const firstName = body.firstName.trim()
+    const lastName = body.lastName.trim()
+    const phone = body.phone.trim()
+    const password = body.password.trim()
 
     const existingUser = await this.prisma.user.findUnique({
       where: { email },
@@ -104,6 +108,55 @@ export class AuthService {
     }
   }
 
+  async resendVerificationEmail(rawEmail: string) {
+    const email = rawEmail?.trim().toLowerCase()
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new BadRequestException('Email không hợp lệ.')
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+    })
+
+    if (!user) {
+      return {
+        message:
+          'Nếu email tồn tại và chưa xác nhận, chúng tôi đã gửi lại liên kết xác nhận.',
+      }
+    }
+
+    if (user.status === 'BANNED') {
+      throw new BadRequestException('Tài khoản đang bị khóa.')
+    }
+
+    if (user.emailVerified && user.status === 'ACTIVE') {
+      throw new BadRequestException(
+        'Tài khoản này đã xác nhận email rồi. Bạn có thể đăng nhập bình thường.',
+      )
+    }
+
+    await this.prisma.emailVerificationToken.deleteMany({
+      where: { userId: user.id },
+    })
+
+    const token = randomBytes(32).toString('hex')
+    await this.prisma.emailVerificationToken.create({
+      data: {
+        userId: user.id,
+        token,
+        expiredDateTimeUtc: dayjs().add(24, 'hour').toDate(),
+      },
+    })
+
+    const base = process.env.USER_APP_PUBLIC_URL || 'http://localhost:3000'
+    const verifyUrl = `${base.replace(/\/$/, '')}/verify-email?token=${encodeURIComponent(token)}`
+    await this.mail.sendEmailVerificationEmail(user.email, verifyUrl)
+
+    return {
+      message: `Đã gửi lại email xác nhận tới ${user.email}. Vui lòng kiểm tra hộp thư (kể cả mục Spam).`,
+    }
+  }
+
   async verifyEmail(token: string) {
     const row = await this.prisma.emailVerificationToken.findUnique({
       where: { token },
@@ -151,8 +204,14 @@ export class AuthService {
     email?: string
     password: string
   }) {
+    const cleanEmail = email?.trim().toLowerCase()
+    const cleanPassword = password.trim()
+    if (!cleanEmail || !cleanPassword) {
+      throw new UnauthorizedException('Vui lòng nhập đầy đủ email và mật khẩu')
+    }
+
     const user = await this.prisma.user.findUnique({
-      where: { email: email },
+      where: { email: cleanEmail },
     })
 
     if (!user) throw new UnauthorizedException('Sai email hoặc mật khẩu')
@@ -167,7 +226,7 @@ export class AuthService {
       )
     }
 
-    const valid = await bcrypt.compare(password, user.passwordHash)
+    const valid = await bcrypt.compare(cleanPassword, user.passwordHash)
 
     if (!valid) throw new UnauthorizedException('Sai email hoặc mật khẩu')
 

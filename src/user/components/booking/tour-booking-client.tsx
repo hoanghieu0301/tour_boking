@@ -685,6 +685,7 @@ function OrderSummary({
   agreedToTerms = false,
   onAgreedToTermsChange,
   termsHighlight,
+  termsError,
   onPrimaryCta,
   primaryCtaLabel,
   primaryCtaSentenceCase,
@@ -706,6 +707,7 @@ function OrderSummary({
   agreedToTerms?: boolean;
   onAgreedToTermsChange: (v: boolean) => void;
   termsHighlight?: boolean;
+  termsError?: string | null;
   onPrimaryCta: () => void;
   primaryCtaLabel: string;
   /** true = chữ thường, không tracking hoa (dùng cho câu nhắc dài) */
@@ -728,13 +730,21 @@ function OrderSummary({
           0,
         )
       : null;
-  const priceChild = unitPrice != null ? unitPrice * 0.5 : null;
+  const priceChild =
+    tour.childPrice != null
+      ? Number(tour.childPrice)
+      : unitPrice != null
+        ? unitPrice * 0.5
+        : null;
+  const priceInfant = tour.infantPrice != null ? Number(tour.infantPrice) : 0;
   const srPer = tour.singleRoomSupplement ?? null;
   const singleRoomTotal =
     srPer != null && srPer > 0 ? singleRoomCount * srPer : 0;
   const passengerSubtotal =
     unitPrice != null
-      ? unitPrice * adults + (priceChild ?? 0) * childPassengerQty
+      ? unitPrice * adults +
+        (priceChild ?? 0) * childPassengerQty +
+        priceInfant * infants
       : null;
   const subtotalBeforeDiscount =
     passengerSubtotal != null ? passengerSubtotal + singleRoomTotal : null;
@@ -986,6 +996,13 @@ function OrderSummary({
           </label>
         ) : null}
 
+        {bookingStep === 1 && termsError ? (
+          <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs text-red-800">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" />
+            <span>{termsError}</span>
+          </div>
+        ) : null}
+
         <button
           type="button"
           disabled={primaryCtaDisabled}
@@ -1070,6 +1087,14 @@ function StepEnterInfo({
   infantP,
   setInfantP,
   stepErr,
+  stepErrSection,
+  stepErrField,
+  contactSectionRef,
+  scheduleSectionRef,
+  passengersSectionRef,
+  fullNameRef,
+  phoneRef,
+  emailRef,
 }: {
   tour: TourDetail;
   contact: { fullName: string; email: string; phone: string; address: string };
@@ -1107,6 +1132,14 @@ function StepEnterInfo({
   infantP: PassengerForm[];
   setInfantP: React.Dispatch<React.SetStateAction<PassengerForm[]>>;
   stepErr: string | null;
+  stepErrSection: 'contact' | 'schedule' | 'passengers' | 'terms' | null;
+  stepErrField: 'fullName' | 'phone' | 'email' | null;
+  contactSectionRef: React.RefObject<HTMLDivElement | null>;
+  scheduleSectionRef: React.RefObject<HTMLDivElement | null>;
+  passengersSectionRef: React.RefObject<HTMLDivElement | null>;
+  fullNameRef: React.RefObject<HTMLInputElement | null>;
+  phoneRef: React.RefObject<HTMLInputElement | null>;
+  emailRef: React.RefObject<HTMLInputElement | null>;
 }) {
   const { transports = [], itineraries = [] } = tour;
   const [scheduleSectionOpen, setScheduleSectionOpen] = useState(false);
@@ -1150,7 +1183,10 @@ function StepEnterInfo({
       ) : null}
 
       {/* Thông tin liên lạc */}
-      <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <div
+        ref={contactSectionRef}
+        className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
+      >
         <div className="mb-4 flex items-center gap-2 border-b border-stone-100 pb-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-[#0b5ea8]">
             <Users className="h-4 w-4" />
@@ -1159,6 +1195,12 @@ function StepEnterInfo({
             Thông tin liên lạc
           </h3>
         </div>
+        {stepErr && stepErrSection === 'contact' ? (
+          <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+            <span>{stepErr}</span>
+          </div>
+        ) : null}
         {!loggedIn ? (
           <div className="mb-4 flex flex-wrap items-start gap-2 rounded-lg border border-sky-100 bg-sky-50 px-4 py-3 text-xs leading-snug text-sky-950">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
@@ -1179,13 +1221,18 @@ function StepEnterInfo({
               Họ tên *
             </label>
             <input
+              ref={fullNameRef}
               type="text"
               value={contact.fullName}
               onChange={(e) =>
                 setContact((c) => ({ ...c, fullName: e.target.value }))
               }
               placeholder="Như trên CCCD / hộ chiếu"
-              className="w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm text-stone-900 focus:border-[#0b5ea8] focus:outline-none focus:ring-2 focus:ring-sky-100"
+              className={`w-full rounded-lg border px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:ring-2 ${
+                stepErrField === 'fullName'
+                  ? 'border-red-500 bg-red-50/40 focus:border-red-500 focus:ring-red-100'
+                  : 'border-stone-300 focus:border-[#0b5ea8] focus:ring-sky-100'
+              }`}
             />
           </div>
           <div>
@@ -1193,13 +1240,18 @@ function StepEnterInfo({
               Điện thoại *
             </label>
             <input
+              ref={phoneRef}
               type="tel"
               value={contact.phone}
               onChange={(e) =>
                 setContact((c) => ({ ...c, phone: e.target.value }))
               }
               placeholder="0901 234 567"
-              className="w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm text-stone-900 focus:border-[#0b5ea8] focus:outline-none focus:ring-2 focus:ring-sky-100"
+              className={`w-full rounded-lg border px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:ring-2 ${
+                stepErrField === 'phone'
+                  ? 'border-red-500 bg-red-50/40 focus:border-red-500 focus:ring-red-100'
+                  : 'border-stone-300 focus:border-[#0b5ea8] focus:ring-sky-100'
+              }`}
             />
           </div>
           <div>
@@ -1207,13 +1259,18 @@ function StepEnterInfo({
               Email *
             </label>
             <input
+              ref={emailRef}
               type="email"
               value={contact.email}
               onChange={(e) =>
                 setContact((c) => ({ ...c, email: e.target.value }))
               }
               placeholder="email@example.com"
-              className="w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm text-stone-900 focus:border-[#0b5ea8] focus:outline-none focus:ring-2 focus:ring-sky-100"
+              className={`w-full rounded-lg border px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:ring-2 ${
+                stepErrField === 'email'
+                  ? 'border-red-500 bg-red-50/40 focus:border-red-500 focus:ring-red-100'
+                  : 'border-stone-300 focus:border-[#0b5ea8] focus:ring-sky-100'
+              }`}
             />
           </div>
           <div>
@@ -1234,7 +1291,10 @@ function StepEnterInfo({
       </div>
 
       {/* Schedule picker */}
-      <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <div
+        ref={scheduleSectionRef}
+        className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
+      >
         <button
           type="button"
           onClick={() => setScheduleSectionOpen((v) => !v)}
@@ -1266,6 +1326,13 @@ function StepEnterInfo({
             />
           )}
         </button>
+
+        {stepErr && stepErrSection === 'schedule' ? (
+          <div className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+            <span>{stepErr}</span>
+          </div>
+        ) : null}
 
         {scheduleSectionOpen ? (
           <>
@@ -1401,7 +1468,10 @@ function StepEnterInfo({
       </div>
 
       {/* Hành khách */}
-      <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <div
+        ref={passengersSectionRef}
+        className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
+      >
         <div className="mb-4 flex items-center gap-2 border-b border-stone-100 pb-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-[#0b5ea8]">
             <Users className="h-4 w-4" />
@@ -1411,11 +1481,17 @@ function StepEnterInfo({
               Hành khách
             </h3>
             <p className="text-xs text-stone-500">
-              Theo quy định tour: trẻ em 5–11 tuổi 50% giá; em bé dưới 5 tuổi
+              Theo quy định tour: trẻ em 5–11 tuổi 50% giá; em bé dưới 2 tuổi
               miễn phí
             </p>
           </div>
         </div>
+        {stepErr && stepErrSection === 'passengers' ? (
+          <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+            <span>{stepErr}</span>
+          </div>
+        ) : null}
 
         <div className="grid gap-3 sm:grid-cols-3">
           {[
@@ -1437,7 +1513,7 @@ function StepEnterInfo({
             },
             {
               label: 'Em bé',
-              sub: 'Dưới 5 tuổi',
+              sub: 'Dưới 2 tuổi',
               val: infants,
               min: 0,
               set: setInfants,
@@ -1550,7 +1626,7 @@ function StepEnterInfo({
         />
       </div>
 
-      {stepErr ? (
+      {stepErr && !stepErrSection ? (
         <div className="flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-800">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
           {stepErr}
@@ -1577,6 +1653,7 @@ function StepPaymentReview({
   appliedDiscountAmount,
   submitErr,
   cancellationPolicy,
+  onEditInfo,
 }: {
   tour: TourDetail;
   selectedSchedule: FullSchedule | null;
@@ -1591,6 +1668,7 @@ function StepPaymentReview({
   appliedDiscountAmount: number;
   submitErr: string | null;
   cancellationPolicy?: string | null;
+  onEditInfo: () => void;
 }) {
   const selStart = selectedSchedule
     ? new Date(selectedSchedule.startDate)
@@ -1601,9 +1679,18 @@ function StepPaymentReview({
   return (
     <div className="space-y-4">
       <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
-        <p className="border-b border-stone-100 pb-2 text-[12px] font-bold uppercase tracking-wide text-[#0b5ea8]">
-          Thông tin liên lạc
-        </p>
+        <div className="flex items-center justify-between border-b border-stone-100 pb-2">
+          <p className="text-[12px] font-bold uppercase tracking-wide text-[#0b5ea8]">
+            Thông tin liên lạc
+          </p>
+          <button
+            type="button"
+            onClick={onEditInfo}
+            className="text-xs font-semibold text-[#0b5ea8] hover:underline"
+          >
+            ← Chỉnh sửa thông tin
+          </button>
+        </div>
         <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-[11px] font-medium uppercase text-stone-500">
@@ -1871,6 +1958,21 @@ export default function TourBookingClient({
   /* ── step ── */
   const [step, setStep] = useState<1 | 2>(1);
   const [stepErr, setStepErr] = useState<string | null>(null);
+  const [stepErrSection, setStepErrSection] = useState<
+    'contact' | 'schedule' | 'passengers' | 'terms' | null
+  >(null);
+  const [stepErrField, setStepErrField] = useState<
+    'fullName' | 'phone' | 'email' | null
+  >(null);
+  const [linkedAccountNotice, setLinkedAccountNotice] = useState<string | null>(
+    null,
+  );
+  const contactSectionRef = useRef<HTMLDivElement | null>(null);
+  const scheduleSectionRef = useRef<HTMLDivElement | null>(null);
+  const passengersSectionRef = useRef<HTMLDivElement | null>(null);
+  const fullNameRef = useRef<HTMLInputElement | null>(null);
+  const phoneRef = useRef<HTMLInputElement | null>(null);
+  const emailRef = useRef<HTMLInputElement | null>(null);
 
   /* ── schedule ── */
   const [selectedScheduleId, setSelectedScheduleId] = useState<number | null>(
@@ -2030,13 +2132,19 @@ export default function TourBookingClient({
 
   /* ── price ── */
   const unitPrice = selectedSchedule?.priceOverride ?? tour.basePrice ?? null;
-  const priceChild = unitPrice != null ? unitPrice * 0.5 : null;
+  const priceChild =
+    tour.childPrice != null
+      ? Number(tour.childPrice)
+      : unitPrice != null
+        ? unitPrice * 0.5
+        : null;
+  const priceInfant = tour.infantPrice != null ? Number(tour.infantPrice) : 0;
   const srPer = tour.singleRoomSupplement ?? null;
   const singleRoomSupplementTotal =
     srPer != null && srPer > 0 ? singleRoomCount * srPer : 0;
   const passengerSubtotal =
     unitPrice != null
-      ? unitPrice * adults + (priceChild ?? 0) * children
+      ? unitPrice * adults + (priceChild ?? 0) * children + priceInfant * infants
       : null;
   const subtotalBeforeDiscount =
     passengerSubtotal != null
@@ -2112,39 +2220,138 @@ export default function TourBookingClient({
   }, [step]);
 
   /* ── step nav ── */
+  function focusContactField(fieldRef: React.RefObject<HTMLInputElement | null>) {
+    contactSectionRef.current?.scrollIntoView({
+      block: 'center',
+      behavior: 'smooth',
+    });
+    setTimeout(() => fieldRef.current?.focus(), 200);
+  }
+
   function goToPaymentStep() {
     setStepErr(null);
+    setStepErrSection(null);
+    setStepErrField(null);
     setTermsHighlight(false);
-    if (!selectedScheduleId) {
+    if (!selectedScheduleId || !selectedSchedule) {
       setStepErr('Vui lòng chọn lịch khởi hành.');
+      setStepErrSection('schedule');
+      scheduleSectionRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
-    if (selectedSchedule && new Date(selectedSchedule.startDate).getTime() < Date.now()) {
+    if (new Date(selectedSchedule.startDate).getTime() < Date.now()) {
       setStepErr('Lịch khởi hành này đã qua thời gian khởi hành. Vui lòng chọn ngày khác.');
+      setStepErrSection('schedule');
+      scheduleSectionRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
-    if (
-      !contact.fullName.trim() ||
-      !contact.email.trim() ||
-      !contact.phone.trim()
-    ) {
-      setStepErr('Vui lòng điền đầy đủ họ tên, email và số điện thoại.');
+    if (!contact.fullName.trim()) {
+      setStepErr('Vui lòng nhập họ tên trong Thông tin liên lạc.');
+      setStepErrSection('contact');
+      setStepErrField('fullName');
+      focusContactField(fullNameRef);
       return;
     }
-    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email.trim());
+    const rawPhone = contact.phone.trim();
+    if (!rawPhone) {
+      setStepErr('Vui lòng nhập số điện thoại trong Thông tin liên lạc.');
+      setStepErrSection('contact');
+      setStepErrField('phone');
+      focusContactField(phoneRef);
+      return;
+    }
+    let normalizedPhone = rawPhone.replace(/[\s.-]/g, '');
+    if (normalizedPhone.startsWith('+84')) normalizedPhone = `0${normalizedPhone.slice(3)}`;
+    else if (normalizedPhone.startsWith('84') && normalizedPhone.length >= 10) {
+      normalizedPhone = `0${normalizedPhone.slice(2)}`;
+    }
+    if (!/^0[0-9]{9,10}$/.test(normalizedPhone)) {
+      setStepErr('Số điện thoại liên lạc không hợp lệ (bắt đầu bằng 0, gồm 10–11 chữ số).');
+      setStepErrSection('contact');
+      setStepErrField('phone');
+      focusContactField(phoneRef);
+      return;
+    }
+    const cleanEmail = contact.email.trim();
+    if (!cleanEmail) {
+      setStepErr('Vui lòng nhập email trong Thông tin liên lạc.');
+      setStepErrSection('contact');
+      setStepErrField('email');
+      focusContactField(emailRef);
+      return;
+    }
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
     if (!emailOk) {
-      setStepErr('Email không hợp lệ.');
+      setStepErr('Email liên lạc không hợp lệ.');
+      setStepErrSection('contact');
+      setStepErrField('email');
+      focusContactField(emailRef);
       return;
     }
+
     const allP = [...adultP, ...childP, ...infantP];
     if (allP.some((p) => !p.fullName.trim() || !p.dateOfBirth)) {
       setStepErr(
         'Vui lòng điền đầy đủ họ tên và ngày sinh cho tất cả hành khách.',
       );
+      setStepErrSection('passengers');
+      passengersSectionRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
+
+    // Kiểm tra độ tuổi từng hành khách tại ngày khởi hành (khớp backend)
+    const depDate = new Date(selectedSchedule.startDate);
+    const calcAgeYears = (dobYmd: string) => {
+      const [y, m, d] = dobYmd.split('-').map(Number);
+      const dob = new Date(Date.UTC(y, m - 1, d));
+      if (Number.isNaN(dob.getTime())) return -1;
+      let age = depDate.getUTCFullYear() - dob.getUTCFullYear();
+      const md = depDate.getUTCMonth() - dob.getUTCMonth();
+      if (md < 0 || (md === 0 && depDate.getUTCDate() < dob.getUTCDate())) age--;
+      return age;
+    };
+    const calcMonths = (dobYmd: string) => {
+      const [y, m, d] = dobYmd.split('-').map(Number);
+      const dob = new Date(Date.UTC(y, m - 1, d));
+      if (Number.isNaN(dob.getTime())) return -1;
+      let months =
+        (depDate.getUTCFullYear() - dob.getUTCFullYear()) * 12 +
+        (depDate.getUTCMonth() - dob.getUTCMonth());
+      if (depDate.getUTCDate() < dob.getUTCDate()) months--;
+      return months;
+    };
+
+    for (const p of adultP) {
+      if (calcAgeYears(p.dateOfBirth) < 12) {
+        setStepErr(`Hành khách người lớn "${p.fullName}" phải từ 12 tuổi trở lên tại ngày khởi hành.`);
+        setStepErrSection('passengers');
+        passengersSectionRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return;
+      }
+    }
+    for (const p of childP) {
+      const yrs = calcAgeYears(p.dateOfBirth);
+      if (yrs < 5 || yrs > 11) {
+        setStepErr(`Hành khách trẻ em "${p.fullName}" phải từ 5 đến 11 tuổi tại ngày khởi hành.`);
+        setStepErrSection('passengers');
+        passengersSectionRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return;
+      }
+    }
+    for (const p of infantP) {
+      const mos = calcMonths(p.dateOfBirth);
+      if (mos < 0 || mos >= 24) {
+        setStepErr(`Hành khách em bé "${p.fullName}" phải dưới 24 tháng tuổi tại ngày khởi hành.`);
+        setStepErrSection('passengers');
+        passengersSectionRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return;
+      }
+    }
+
     if (adultP.some((p) => !p.gender.trim())) {
       setStepErr('Vui lòng chọn giới tính cho tất cả người lớn.');
+      setStepErrSection('passengers');
+      passengersSectionRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
     if (!agreedToTerms) {
@@ -2152,6 +2359,7 @@ export default function TourBookingClient({
       setStepErr(
         'Vui lòng đánh dấu đồng ý với Chính sách bảo vệ dữ liệu cá nhân và các điều khoản.',
       );
+      setStepErrSection('terms');
       return;
     }
     setStep(2);
@@ -2204,6 +2412,11 @@ export default function TourBookingClient({
         setPaymentDrawerOpen(false);
         return;
       }
+      if ((res.data as { linkedExistingAccount?: boolean }).linkedExistingAccount) {
+        setLinkedAccountNotice(
+          `Email ${payload.contact.email} đã đăng ký tài khoản trên hệ thống. Đơn đặt tour của bạn đã được liên kết — bạn có thể đăng nhập tài khoản để theo dõi chi tiết tour đã book.`,
+        );
+      }
       const pay = await createVnpayPayment(
         res.data.id,
         payload.contact.email,
@@ -2255,13 +2468,30 @@ export default function TourBookingClient({
       >
         <div className="mx-auto max-w-6xl px-4 pb-8 pt-5 sm:px-6 sm:pb-10 sm:pt-6">
           <div className="flex w-full justify-start">
-            <Link
-              href={`/tours/${tour.id}`}
-              className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-stone-600 transition hover:text-[#0b5ea8]"
-            >
-              <ArrowLeft className="h-4 w-4 shrink-0" />
-              Quay lại
-            </Link>
+            {step === 2 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setStep(1);
+                  bookingPageStartRef.current?.scrollIntoView({
+                    block: 'start',
+                    behavior: 'smooth',
+                  });
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-stone-600 transition hover:text-[#0b5ea8]"
+              >
+                <ArrowLeft className="h-4 w-4 shrink-0" />
+                Quay lại sửa thông tin
+              </button>
+            ) : (
+              <Link
+                href={`/tours/${tour.id}`}
+                className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-stone-600 transition hover:text-[#0b5ea8]"
+              >
+                <ArrowLeft className="h-4 w-4 shrink-0" />
+                Quay lại
+              </Link>
+            )}
           </div>
           <h1 className="mt-6 text-center text-2xl font-bold tracking-[0.2em] text-[#0b5ea8] sm:mt-8 sm:text-3xl">
             ĐẶT TOUR
@@ -2318,25 +2548,54 @@ export default function TourBookingClient({
                   infantP={infantP}
                   setInfantP={setInfantP}
                   stepErr={stepErr}
+                  stepErrSection={stepErrSection}
+                  stepErrField={stepErrField}
+                  contactSectionRef={contactSectionRef}
+                  scheduleSectionRef={scheduleSectionRef}
+                  passengersSectionRef={passengersSectionRef}
+                  fullNameRef={fullNameRef}
+                  phoneRef={phoneRef}
+                  emailRef={emailRef}
                 />
               </>
             )}
             {step === 2 && (
-              <StepPaymentReview
-                tour={tour}
-                selectedSchedule={selectedSchedule}
-                adultP={adultP}
-                childP={childP}
-                infantP={infantP}
-                contact={contact}
-                notes={notes}
-                unitPrice={unitPrice}
-                totalAmount={totalAmount}
-                appliedPromoCode={appliedPromoCode}
-                appliedDiscountAmount={appliedDiscountAmount}
-                submitErr={submitErr}
-                cancellationPolicy={tour.cancellationPolicy}
-              />
+              <>
+                {linkedAccountNotice ? (
+                  <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+                    <p className="font-semibold">Thông báo tài khoản</p>
+                    <p className="mt-1">{linkedAccountNotice}</p>
+                    <Link
+                      href="/login"
+                      className="mt-2 inline-block font-semibold text-[#0b5ea8] underline"
+                    >
+                      Đăng nhập để theo dõi đơn đặt tour →
+                    </Link>
+                  </div>
+                ) : null}
+                <StepPaymentReview
+                  tour={tour}
+                  selectedSchedule={selectedSchedule}
+                  adultP={adultP}
+                  childP={childP}
+                  infantP={infantP}
+                  contact={contact}
+                  notes={notes}
+                  unitPrice={unitPrice}
+                  totalAmount={totalAmount}
+                  appliedPromoCode={appliedPromoCode}
+                  appliedDiscountAmount={appliedDiscountAmount}
+                  submitErr={submitErr}
+                  cancellationPolicy={tour.cancellationPolicy}
+                  onEditInfo={() => {
+                    setStep(1);
+                    bookingPageStartRef.current?.scrollIntoView({
+                      block: 'start',
+                      behavior: 'smooth',
+                    });
+                  }}
+                />
+              </>
             )}
 
             {mounted && !loggedIn && step === 1 ? (
@@ -2382,6 +2641,7 @@ export default function TourBookingClient({
                   if (v) setTermsHighlight(false);
                 }}
                 termsHighlight={termsHighlight}
+                termsError={stepErrSection === 'terms' ? stepErr : null}
                 onPrimaryCta={
                   step === 1
                     ? goToPaymentStep

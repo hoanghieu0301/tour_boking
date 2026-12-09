@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common'
+﻿import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common'
 import { LocationService } from './location.service'
 import { locationContract } from '../../../shared/contracts/location.contract'
 import { TsRestHandler } from '@ts-rest/nest'
@@ -10,7 +10,7 @@ import { Roles } from '../../common/decorators/roles.decorator'
 export class LocationController {
   constructor(private readonly locationService: LocationService) {}
 
-  // --- Public (đọc dữ liệu địa lý) ---
+  // --- Public (Ä‘á»c dá»¯ liá»‡u Ä‘á»‹a lÃ½) ---
 
   @TsRestHandler(locationContract.getRegions)
   getRegions() {
@@ -91,7 +91,7 @@ export class LocationController {
 
   @Post('places/resolve')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   resolvePlace(
     @Body()
     body: {
@@ -106,11 +106,11 @@ export class LocationController {
     return this.locationService.resolvePlace(body)
   }
 
-  // --- Chỉ ADMIN ---
+  // --- Chá»‰ ADMIN ---
 
   @TsRestHandler(locationContract.createRegion)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   createRegion() {
     return async ({ body }: { body: { name?: string | null } }) => {
       const result = await this.locationService.createRegion(body)
@@ -120,7 +120,7 @@ export class LocationController {
 
   @TsRestHandler(locationContract.updateRegion)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   updateRegion() {
     return async ({
       params,
@@ -136,7 +136,7 @@ export class LocationController {
 
   @TsRestHandler(locationContract.deleteRegion)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   deleteRegion() {
     return async ({ params }: { params: { id: string } }) => {
       const result = await this.locationService.deleteRegion(Number(params.id))
@@ -146,7 +146,7 @@ export class LocationController {
 
   @TsRestHandler(locationContract.createProvince)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   createProvince() {
     return async ({
       body,
@@ -160,7 +160,7 @@ export class LocationController {
 
   @TsRestHandler(locationContract.updateProvince)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   updateProvince() {
     return async ({
       params,
@@ -176,7 +176,7 @@ export class LocationController {
 
   @TsRestHandler(locationContract.deleteProvince)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   deleteProvince() {
     return async ({ params }: { params: { id: string } }) => {
       const result = await this.locationService.deleteProvince(Number(params.id))
@@ -186,7 +186,7 @@ export class LocationController {
 
   @TsRestHandler(locationContract.createLocation)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   createLocation() {
     return async ({
       body,
@@ -207,7 +207,7 @@ export class LocationController {
 
   @TsRestHandler(locationContract.updateLocation)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   updateLocation() {
     return async ({
       params,
@@ -223,7 +223,7 @@ export class LocationController {
 
   @TsRestHandler(locationContract.deleteLocation)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   deleteLocation() {
     return async ({ params }: { params: { id: string } }) => {
       const result = await this.locationService.deleteLocation(Number(params.id))

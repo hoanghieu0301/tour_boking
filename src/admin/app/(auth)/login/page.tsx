@@ -28,8 +28,12 @@ export default function AdminLoginPage() {
     e.preventDefault();
     setErr(null);
     const fd = new FormData(e.currentTarget);
-    const email = String(fd.get("email") ?? "");
-    const password = String(fd.get("password") ?? "");
+    const email = String(fd.get("email") ?? "").trim().toLowerCase();
+    const password = String(fd.get("password") ?? "").trim();
+    if (!email || !password) {
+      setErr("Vui lòng nhập đầy đủ email và mật khẩu.");
+      return;
+    }
     setLoading(true);
     try {
       const res = await postLogin(email, password);

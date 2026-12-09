@@ -4,25 +4,33 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
+  BarChart3,
   MapPinned,
   CalendarCheck,
   CreditCard,
   Users,
+  UserCog,
   Truck,
   Layers,
   Star,
   TicketPercent,
+  BadgeDollarSign,
+  Newspaper,
 } from "lucide-react";
 
 const nav = [
   { href: "/", label: "Tổng quan", icon: LayoutDashboard },
+  { href: "/statistics", label: "Thống kê báo cáo", icon: BarChart3 },
   { href: "/tours", label: "Quản lý tour", icon: MapPinned },
+  { href: "/pricing", label: "Quản lý giá vé", icon: BadgeDollarSign },
   { href: "/catalog", label: "Quản lý danh mục", icon: Layers },
   { href: "/bookings", label: "Quản lý booking", icon: CalendarCheck },
   { href: "/payments", label: "Quản lý thanh toán", icon: CreditCard },
   { href: "/reviews", label: "Quản lý đánh giá", icon: Star },
   { href: "/vouchers", label: "Mã giảm giá", icon: TicketPercent },
+  { href: "/news", label: "Quản lý tin tức", icon: Newspaper },
   { href: "/users", label: "Quản lý người dùng", icon: Users },
+  { href: "/staff", label: "Quản lý nhân viên", icon: UserCog },
   { href: "/suppliers", label: "Quản lý cung cấp", icon: Truck },
 ];
 

@@ -44,13 +44,13 @@ export async function middleware(request: NextRequest) {
     // - role ADMIN => tự chuyển tới dashboard
     // - role USER => giữ lại trang /login
     const role = await getRoleFromToken(token);
-    if (role === "ADMIN") {
+    if (role === "ADMIN" || role === "STAFF") {
       return NextResponse.redirect(new URL("/", request.url));
     }
     return NextResponse.next();
   }
 
-  // Route dashboard: cần login + role ADMIN
+  // Route dashboard: cần login + role ADMIN hoặc STAFF
   if (!token) {
     const login = new URL("/login", request.url);
     login.searchParams.set("from", pathname);
@@ -58,7 +58,7 @@ export async function middleware(request: NextRequest) {
   }
 
   const role = await getRoleFromToken(token);
-  if (role === "ADMIN") return NextResponse.next();
+  if (role === "ADMIN" || role === "STAFF") return NextResponse.next();
 
   // Không đủ quyền => về login
   const login = new URL("/login", request.url);

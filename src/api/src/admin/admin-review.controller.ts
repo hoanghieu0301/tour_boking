@@ -1,4 +1,4 @@
-import {
+﻿import {
   Controller,
   Delete,
   Get,
@@ -14,7 +14,7 @@ import { AdminReviewService } from './admin-review.service'
 
 @Controller('admin/reviews')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('ADMIN')
+@Roles('ADMIN', 'STAFF')
 export class AdminReviewController {
   constructor(private readonly reviewService: AdminReviewService) {}
 

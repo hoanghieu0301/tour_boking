@@ -10,6 +10,7 @@ import {
   postLogin,
   postOAuthFacebook,
   postOAuthGoogle,
+  postResendVerification,
   storeAuthSession,
 } from "@/lib/client-auth";
 import { AUTH_INPUT_CLASS, AUTH_BRAND } from "@/lib/auth-ui";
@@ -88,6 +89,9 @@ async function persistSessionAndRedirect(
 function LoginForm() {
   const router = useRouter();
   const [err, setErr] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
@@ -134,9 +138,15 @@ function LoginForm() {
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErr(null);
+    setInfoMsg(null);
+    setUnverifiedEmail(null);
     const fd = new FormData(e.currentTarget);
-    const emailVal = String(fd.get("email") ?? "").trim();
-    const passwordVal = String(fd.get("password") ?? "");
+    const emailVal = String(fd.get("email") ?? "").trim().toLowerCase();
+    const passwordVal = String(fd.get("password") ?? "").trim();
+    if (!emailVal || !passwordVal) {
+      setErr("Vui lòng nhập đầy đủ email và mật khẩu.");
+      return;
+    }
     setLoading(true);
     try {
       const res = await postLogin(emailVal, passwordVal);
@@ -148,11 +158,43 @@ function LoginForm() {
         );
         return;
       }
-      setErr(errorMessage(res.body));
+      const msg = errorMessage(
+        "body" in res ? res.body : undefined,
+        "networkError" in res ? res.networkError : false,
+      );
+      setErr(msg);
+      if (msg.toLowerCase().includes("xác nhận email")) {
+        setUnverifiedEmail(emailVal);
+      }
     } catch {
       setErr("Không kết nối được API. Kiểm tra NEXT_PUBLIC_API_URL và backend.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function onResendVerification() {
+    if (!unverifiedEmail || resending) return;
+    setResending(true);
+    setErr(null);
+    setInfoMsg(null);
+    try {
+      const res = await postResendVerification(unverifiedEmail);
+      if (res.ok) {
+        setInfoMsg(res.data.message);
+        setUnverifiedEmail(null);
+        return;
+      }
+      setErr(
+        errorMessage(
+          "body" in res ? res.body : undefined,
+          "networkError" in res ? res.networkError : false,
+        ),
+      );
+    } catch {
+      setErr("Không kết nối được API để gửi lại email xác nhận.");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -161,10 +203,25 @@ function LoginForm() {
   const card = (
     <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-md shadow-slate-200/80 sm:p-6">
       <form className="space-y-4" onSubmit={onSubmit}>
-        {err ? (
-          <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
-            {err}
+        {infoMsg ? (
+          <p className="rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
+            {infoMsg}
           </p>
+        ) : null}
+        {err ? (
+          <div className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
+            <p>{err}</p>
+            {unverifiedEmail ? (
+              <button
+                type="button"
+                disabled={resending}
+                onClick={onResendVerification}
+                className="mt-2 inline-flex items-center rounded-lg bg-[#0194f3] px-3 py-1.5 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-60"
+              >
+                {resending ? "Đang gửi lại…" : "Gửi lại email xác nhận"}
+              </button>
+            ) : null}
+          </div>
         ) : null}
 
         <div>

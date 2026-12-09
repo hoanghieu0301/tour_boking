@@ -61,16 +61,52 @@ export const TourScheduleResponseSchema = z.object({
   status: z.string().nullable().optional(),
 })
 
-export const CreateTourScheduleSchema = z.object({
-  startDate: z.string().datetime(),
-  endDate: z.string().datetime(),
-  availableSeats: z.number().int().optional(),
-  bookedSeats: z.number().int().optional(),
-  priceOverride: z.number().optional(),
-  status: z.string().optional(),
-})
+export const ScheduleStatusSchema = z.enum(['OPEN', 'CLOSED', 'FULL', 'CANCELLED'])
 
-export const UpdateTourScheduleSchema = CreateTourScheduleSchema.partial()
+export const CreateTourScheduleSchema = z
+  .object({
+    startDate: z.string().datetime('Ngày bắt đầu không hợp lệ'),
+    endDate: z.string().datetime('Ngày kết thúc không hợp lệ'),
+    availableSeats: z.number().int().min(1, 'Số chỗ phải lớn hơn hoặc bằng 1').optional(),
+    bookedSeats: z.number().int().min(0, 'Số chỗ đã đặt không được âm').optional(),
+    priceOverride: z.number().min(0, 'Giá riêng không được âm').optional(),
+    status: ScheduleStatusSchema.optional(),
+  })
+  .refine(
+    (d) => new Date(d.endDate).getTime() >= new Date(d.startDate).getTime(),
+    { message: 'Ngày kết thúc phải sau hoặc bằng ngày bắt đầu', path: ['endDate'] },
+  )
+  .refine(
+    (d) =>
+      d.availableSeats == null ||
+      d.bookedSeats == null ||
+      d.bookedSeats <= d.availableSeats,
+    { message: 'Số chỗ đã đặt không được vượt quá tổng số chỗ', path: ['bookedSeats'] },
+  )
+
+export const UpdateTourScheduleSchema = z
+  .object({
+    startDate: z.string().datetime('Ngày bắt đầu không hợp lệ').optional(),
+    endDate: z.string().datetime('Ngày kết thúc không hợp lệ').optional(),
+    availableSeats: z.number().int().min(1, 'Số chỗ phải lớn hơn hoặc bằng 1').optional(),
+    bookedSeats: z.number().int().min(0, 'Số chỗ đã đặt không được âm').optional(),
+    priceOverride: z.number().min(0, 'Giá riêng không được âm').optional(),
+    status: ScheduleStatusSchema.optional(),
+  })
+  .refine(
+    (d) =>
+      !d.startDate ||
+      !d.endDate ||
+      new Date(d.endDate).getTime() >= new Date(d.startDate).getTime(),
+    { message: 'Ngày kết thúc phải sau hoặc bằng ngày bắt đầu', path: ['endDate'] },
+  )
+  .refine(
+    (d) =>
+      d.availableSeats == null ||
+      d.bookedSeats == null ||
+      d.bookedSeats <= d.availableSeats,
+    { message: 'Số chỗ đã đặt không được vượt quá tổng số chỗ', path: ['bookedSeats'] },
+  )
 
 /** ========================= Enums ========================= */
 
@@ -265,6 +301,8 @@ export const UpdateTourItinerarySchema = CreateTourItinerarySchema.partial()
 const LocationBriefSchema = z.object({
   id: z.number(),
   name: z.string().nullable().optional(),
+  latitude: z.number().nullable().optional(),
+  longitude: z.number().nullable().optional(),
 })
 
 export const TourListItemSchema = z.object({
@@ -276,6 +314,8 @@ export const TourListItemSchema = z.object({
   description: z.string().nullable().optional(),
   durationDays: z.number().nullable().optional(),
   basePrice: z.number().nullable().optional(),
+  childPrice: z.number().nullable().optional(),
+  infantPrice: z.number().nullable().optional(),
   maxPeople: z.number().nullable().optional(),
   thumbnailUrl: z.string().nullable().optional(),
   ratingAvg: z.number().nullable().optional(),
@@ -304,6 +344,8 @@ export const TourDetailResponseSchema = z.object({
   description: z.string().nullable().optional(),
   durationDays: z.number().nullable().optional(),
   basePrice: z.number().nullable().optional(),
+  childPrice: z.number().nullable().optional(),
+  infantPrice: z.number().nullable().optional(),
   maxPeople: z.number().nullable().optional(),
   thumbnailUrl: z.string().nullable().optional(),
   ratingAvg: z.number().nullable().optional(),
@@ -336,6 +378,9 @@ export const CreateTourSchema = z.object({
   description: z.string().optional(),
   durationDays: z.number().int().optional(),
   basePrice: z.number().optional(),
+  childPrice: z.number().min(0).optional(),
+  infantPrice: z.number().min(0).optional(),
+  singleRoomSupplement: z.number().min(0).optional(),
   maxPeople: z.number().int().optional(),
   thumbnailUrl: z.string().optional(),
   tourLine: TourLineSchema.optional(),
@@ -360,6 +405,9 @@ export const UpdateTourSchema = z.object({
   description: z.string().nullable().optional(),
   durationDays: z.number().int().nullable().optional(),
   basePrice: z.number().nullable().optional(),
+  childPrice: z.number().min(0).nullable().optional(),
+  infantPrice: z.number().min(0).nullable().optional(),
+  singleRoomSupplement: z.number().min(0).nullable().optional(),
   maxPeople: z.number().int().nullable().optional(),
   thumbnailUrl: z.string().nullable().optional(),
   tourLine: TourLineSchema.nullable().optional(),
@@ -391,6 +439,14 @@ export const TourListQuerySchema = z.object({
     .optional(),
   tourLine: TourLineSchema.optional(),
   transportType: TransportTypeSchema.optional(),
+  /** Thời lượng tour: 1 ngày / 2-3 ngày / 4-5 ngày / 6+ ngày */
+  duration: z.enum(['1', '2_3', '4_5', '6_plus']).optional(),
+  /** Đánh giá trung bình tối thiểu (1..5) */
+  minRating: z.coerce.number().min(1).max(5).optional(),
+  /** Sắp xếp kết quả */
+  sort: z
+    .enum(['newest', 'price_asc', 'price_desc', 'rating_desc', 'popular'])
+    .optional(),
   /** Chỉ tour đang gắn TourTag này */
   tagId: z.coerce.number().int().optional(),
   /** Chỉ lấy tour gắn cờ nổi bật (Tour nổi bật) */

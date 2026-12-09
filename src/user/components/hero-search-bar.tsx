@@ -500,7 +500,13 @@ export function HeroSearchBar({ className }: HeroSearchBarProps) {
       router.push(`/favorites/${provinceId}${query ? `?${query}` : ""}`);
       return;
     }
-    // Nếu user chưa chọn điểm đến từ dropdown thì bỏ qua.
+    const qs = new URLSearchParams();
+    const keyword = destination.trim();
+    if (keyword) qs.set("q", keyword);
+    if (budget) qs.set("budget", budget);
+    if (selectedYmd) qs.set("departureDate", selectedYmd);
+    const query = qs.toString();
+    router.push(query ? `/tours?${query}` : "/tours");
   }
 
   const budgetLabel =
@@ -528,10 +534,7 @@ export function HeroSearchBar({ className }: HeroSearchBarProps) {
             htmlFor={destId}
             className={`block w-full shrink-0 ${LABEL_CLASS}`}
           >
-            Bạn muốn đi đâu?{" "}
-            <span className="font-semibold text-[#ff0000]" aria-hidden>
-              *
-            </span>
+            Bạn muốn đi đâu?
           </label>
           <div className="relative min-h-5 w-full overflow-hidden">
             {showDestTypewriter ? (

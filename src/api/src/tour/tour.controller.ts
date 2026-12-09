@@ -1,4 +1,4 @@
-import { Controller, UseGuards } from '@nestjs/common'
+﻿import { Controller, UseGuards } from '@nestjs/common'
 import { TsRestHandler } from '@ts-rest/nest'
 import { tourContract } from '../../../shared/contracts/tour.contract'
 import { TourService } from './tour.service'
@@ -50,11 +50,11 @@ export class TourController {
     }
   }
 
-  // --- Chỉ ADMIN ---
+  // --- Chá»‰ ADMIN ---
 
   @TsRestHandler(tourContract.createTourTag)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   createTourTag() {
     return async ({
       body,
@@ -68,7 +68,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.updateTourTag)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   updateTourTag() {
     return async ({
       params,
@@ -84,7 +84,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.deleteTourTag)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   deleteTourTag() {
     return async ({ params }: { params: { id: string } }) => {
       const result = await this.tourTagService.deleteTag(Number(params.id))
@@ -94,7 +94,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.createTour)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   createTour() {
     return async ({ body }: { body: any }) => {
       const result = await this.tourService.createTour(body)
@@ -104,7 +104,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.updateTour)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   updateTour() {
     return async ({ params, body }: { params: { id: string }; body: any }) => {
       const result = await this.tourService.updateTour(Number(params.id), body)
@@ -114,7 +114,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.deleteTour)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   deleteTour() {
     return async ({ params }: { params: { id: string } }) => {
       const result = await this.tourService.deleteTour(Number(params.id))
@@ -124,7 +124,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.setTourTags)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   setTourTags() {
     return async ({
       params,
@@ -143,7 +143,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.addTourImage)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   addTourImage() {
     return async ({ params, body }: { params: { id: string }; body: any }) => {
       const result = await this.tourMediaService.addImage(Number(params.id), body)
@@ -153,7 +153,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.removeTourImage)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   removeTourImage() {
     return async ({ params }: { params: { id: string; imageId: string } }) => {
       const result = await this.tourMediaService.removeImage(
@@ -166,7 +166,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.addTourVideo)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   addTourVideo() {
     return async ({ params, body }: { params: { id: string }; body: any }) => {
       const result = await this.tourMediaService.addVideo(Number(params.id), body)
@@ -176,7 +176,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.removeTourVideo)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   removeTourVideo() {
     return async ({ params }: { params: { id: string; videoId: string } }) => {
       const result = await this.tourMediaService.removeVideo(
@@ -189,7 +189,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.addTourSchedule)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   addTourSchedule() {
     return async ({ params, body }: { params: { id: string }; body: any }) => {
       const result = await this.tourService.addSchedule(Number(params.id), body)
@@ -199,7 +199,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.updateTourSchedule)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   updateTourSchedule() {
     return async ({
       params,
@@ -218,7 +218,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.removeTourSchedule)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   removeTourSchedule() {
     return async ({ params }: { params: { scheduleId: string } }) => {
       const result = await this.tourService.removeSchedule(
@@ -230,7 +230,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.addTourItinerary)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   addTourItinerary() {
     return async ({ params, body }: { params: { id: string }; body: any }) => {
       const result = await this.tourService.addItinerary(Number(params.id), body)
@@ -240,7 +240,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.updateTourItinerary)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   updateTourItinerary() {
     return async ({
       params,
@@ -259,7 +259,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.removeTourItinerary)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   removeTourItinerary() {
     return async ({ params }: { params: { itineraryId: string } }) => {
       const result = await this.tourService.removeItinerary(
@@ -269,7 +269,7 @@ export class TourController {
     }
   }
 
-  // --- Reviews (người dùng) ---
+  // --- Reviews (ngÆ°á»i dÃ¹ng) ---
 
   @TsRestHandler(tourContract.getTourReviews)
   getTourReviews() {
@@ -311,11 +311,11 @@ export class TourController {
     }
   }
 
-  // --- Transports (chặng vận chuyển) — chỉ ADMIN ---
+  // --- Transports (cháº·ng váº­n chuyá»ƒn) â€” chá»‰ ADMIN ---
 
   @TsRestHandler(tourContract.addTourTransport)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   addTourTransport() {
     return async ({ params, body }: { params: { id: string }; body: any }) => {
       const result = await this.tourService.addTransport(Number(params.id), body)
@@ -325,7 +325,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.updateTourTransport)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   updateTourTransport() {
     return async ({
       params,
@@ -344,7 +344,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.removeTourTransport)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   removeTourTransport() {
     return async ({ params }: { params: { transportId: string } }) => {
       const result = await this.tourService.removeTransport(
@@ -354,11 +354,11 @@ export class TourController {
     }
   }
 
-  // --- Accommodations (lưu trú) — chỉ ADMIN ---
+  // --- Accommodations (lÆ°u trÃº) â€” chá»‰ ADMIN ---
 
   @TsRestHandler(tourContract.addItineraryAccommodation)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   addItineraryAccommodation() {
     return async ({
       params,
@@ -377,7 +377,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.updateItineraryAccommodation)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   updateItineraryAccommodation() {
     return async ({
       params,
@@ -396,7 +396,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.removeItineraryAccommodation)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   removeItineraryAccommodation() {
     return async ({ params }: { params: { accommodationId: string } }) => {
       const result = await this.tourService.removeAccommodation(
@@ -406,11 +406,11 @@ export class TourController {
     }
   }
 
-  // --- Meals (bữa ăn) — chỉ ADMIN ---
+  // --- Meals (bá»¯a Äƒn) â€” chá»‰ ADMIN ---
 
   @TsRestHandler(tourContract.addItineraryMeal)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   addItineraryMeal() {
     return async ({
       params,
@@ -429,7 +429,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.updateItineraryMeal)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   updateItineraryMeal() {
     return async ({
       params,
@@ -448,7 +448,7 @@ export class TourController {
 
   @TsRestHandler(tourContract.removeItineraryMeal)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   removeItineraryMeal() {
     return async ({ params }: { params: { mealId: string } }) => {
       const result = await this.tourService.removeMeal(Number(params.mealId))

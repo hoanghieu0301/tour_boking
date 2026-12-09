@@ -1,4 +1,4 @@
-import { Controller, UnauthorizedException, UseGuards } from '@nestjs/common'
+import { Body, Controller, Post, UnauthorizedException, UseGuards } from '@nestjs/common'
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest'
 import {
   authPublicContract,
@@ -70,6 +70,11 @@ export class AuthController {
         return { status: 200, body: result }
       },
     })
+  }
+
+  @Post('resend-verification')
+  resendVerification(@Body() body: { email?: string }) {
+    return this.authService.resendVerificationEmail(body?.email ?? '')
   }
 
   @TsRestHandler(authSessionContract.me)

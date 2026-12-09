@@ -71,11 +71,26 @@ export const TourScheduleListBriefSchema = z.object({
   }),
 })
 
+function normalizeBookingPhone(s: string): string {
+  let p = s.replace(/[\s.-]/g, '')
+  if (p.startsWith('+84')) p = `0${p.slice(3)}`
+  else if (p.startsWith('84') && p.length >= 10) p = `0${p.slice(2)}`
+  return p
+}
+
 export const ContactInfoSchema = z.object({
-  fullName: z.string().min(1),
-  email: z.string().email(),
-  phone: z.string().min(1),
-  address: z.string().optional(),
+  fullName: z.string().trim().min(1, 'Vui lòng nhập họ tên người liên hệ'),
+  email: z.string().trim().toLowerCase().email('Email liên hệ không hợp lệ'),
+  phone: z
+    .string()
+    .trim()
+    .min(9, 'Số điện thoại phải có ít nhất 9 chữ số')
+    .max(20, 'Số điện thoại quá dài')
+    .transform((s) => normalizeBookingPhone(s))
+    .refine((p) => /^0[0-9]{9,10}$/.test(p), {
+      message: 'Số điện thoại Việt Nam không hợp lệ (bắt đầu bằng 0, gồm 10–11 số)',
+    }),
+  address: z.string().trim().optional(),
 })
 
 export const PassengerCountsSchema = z.object({
@@ -120,6 +135,7 @@ export const BookingResponseSchema = z.object({
   cancellationRequestedAtUtc: z.string().nullable().optional(),
   cancellationRejectedAtUtc: z.string().nullable().optional(),
   cancellationApprovedAtUtc: z.string().nullable().optional(),
+  linkedExistingAccount: z.boolean().optional(),
   schedule: TourScheduleBriefSchema,
   passengers: z.array(BookingPassengerSchema),
 })

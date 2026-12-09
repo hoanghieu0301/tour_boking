@@ -164,7 +164,7 @@ export const authSessionContract = c.router({
 /** Toàn bộ route auth (client / contract gốc) */
 export const authContract = c.router(authRoutes)
 
-const roleSchema = z.enum(['ADMIN', 'USER'])
+const roleSchema = z.enum(['ADMIN', 'STAFF', 'USER'])
 
 const userSchema = z.object({
   id: z.number(),
@@ -178,6 +178,9 @@ const userSchema = z.object({
 const getUsersQuerySchema = z.object({
   page: z.coerce.number().int().min(1).optional(),
   pageSize: z.coerce.number().int().min(1).max(100).optional(),
+  role: roleSchema.optional(),
+  roles: z.string().optional(),
+  search: z.string().optional(),
 })
 
 const userListPaginatedSchema = z.object({
@@ -197,6 +200,22 @@ export const userContract = c.router({
     },
   },
 
+  createUser: {
+    method: 'POST',
+    path: '',
+    body: z.object({
+      email: z.string().trim().toLowerCase().email('Email không hợp lệ'),
+      firstName: z.string().trim().min(1, 'Vui lòng nhập họ').max(100),
+      lastName: z.string().trim().min(1, 'Vui lòng nhập tên').max(100),
+      phone: z.string().trim().optional(),
+      password: z.string().trim().min(8, 'Mật khẩu tối thiểu 8 ký tự'),
+      role: roleSchema.default('USER'),
+    }),
+    responses: {
+      201: userSchema,
+    },
+  },
+
   getUserById: {
     method: 'GET',
     path: '/:id',
@@ -210,8 +229,10 @@ export const userContract = c.router({
     method: 'PATCH',
     path: '/:id',
     body: z.object({
-      firstName: z.string().optional(),
-      lastName: z.string().optional(),
+      firstName: z.string().trim().optional(),
+      lastName: z.string().trim().optional(),
+      role: roleSchema.optional(),
+      status: z.enum(['ACTIVE', 'INACTIVE', 'BANNED']).optional(),
     }),
     responses: {
       200: userSchema,

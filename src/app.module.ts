@@ -14,6 +14,7 @@ import { WishlistModule } from './api/src/wishlist/wishlist.module';
 import { PreferenceModule } from './api/src/preference/preference.module';
 import { AdminModule } from './api/src/admin/admin.module';
 import { MediaModule } from './api/src/media/media.module';
+import { NewsModule } from './api/src/news/news.module';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 
@@ -34,6 +35,7 @@ import { ScheduleModule } from '@nestjs/schedule';
     NotificationModule,
     WishlistModule,
     PreferenceModule,
+    NewsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

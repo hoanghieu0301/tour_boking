@@ -1,4 +1,4 @@
-import {
+﻿import {
   BadRequestException,
   Controller,
   Post,
@@ -27,7 +27,7 @@ export class MediaController {
 
   @Post('upload')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   @UseInterceptors(
     FileInterceptor('file', {
       storage: memoryStorage(),
@@ -36,10 +36,10 @@ export class MediaController {
   )
   async upload(@UploadedFile() file: Express.Multer.File | undefined) {
     if (!file?.buffer) {
-      throw new BadRequestException('Thiếu file (field name: file)')
+      throw new BadRequestException('Thiáº¿u file (field name: file)')
     }
     if (!ALLOWED_MIME.has(file.mimetype)) {
-      throw new BadRequestException('Chỉ chấp nhận JPEG, PNG, WebP, GIF')
+      throw new BadRequestException('Chá»‰ cháº¥p nháº­n JPEG, PNG, WebP, GIF')
     }
     const { url } = await this.mediaUpload.uploadImage(
       file.buffer,

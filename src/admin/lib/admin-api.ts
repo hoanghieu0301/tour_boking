@@ -10,6 +10,7 @@ import type {
   CreateTourScheduleInput,
   CreateTourImageInput,
   CreateTourInput,
+  CreateUserInput,
   DeleteTourResponse,
   DeleteUserResponse,
   LocationRow,
@@ -360,6 +361,11 @@ export function fetchUserById(id: number, init?: NextFetch) {
   return apiGet<AdminUser>(`/users/${id}`, init);
 }
 
+/** POST /users — cần JWT ADMIN. */
+export function createAdminUser(body: CreateUserInput) {
+  return apiPost<AdminUser>("/users", body);
+}
+
 /** PATCH /users/:id — admin sửa bất kỳ, user sửa chính mình. */
 export function updateUser(id: number, body: UpdateUserInput) {
   return apiPatch<AdminUser>(`/users/${id}`, body);
@@ -428,6 +434,67 @@ export function fetchDashboardStats(
 ) {
   return apiGet<AdminDashboardStats>(
     `/admin/dashboard/stats${buildQuery(query)}`,
+    init,
+  );
+}
+
+export type AdminDashboardReport = {
+  range: { startUtc: string; endUtc: string };
+  granularity: "day" | "month" | "year";
+  kpi: {
+    totalRevenueVnd: number;
+    totalBookings: number;
+    paidTransactionsCount: number;
+    avgOrderValueVnd: number;
+    totalPassengers: number;
+    cancelledCount: number;
+    cancellationRatePercent: number;
+    totalDiscountGrantedVnd: number;
+  };
+  revenueSeries: Array<{
+    label: string;
+    revenueVnd: number;
+    bookingCount: number;
+    paymentSuccessCount: number;
+    conversionRatePercent: number;
+  }>;
+  revenueByGateway: Array<{
+    gateway: string;
+    count: number;
+    revenueVnd: number;
+  }>;
+  passengerBreakdown: Array<{
+    ageType: string;
+    label: string;
+    count: number;
+  }>;
+  bookingStatusBreakdown: Array<{
+    status: string;
+    count: number;
+  }>;
+  topToursByRevenue: Array<{
+    tourId: number;
+    tourName: string;
+    bookingCount: number;
+    passengerCount: number;
+    revenueVnd: number;
+    avgOrderValueVnd: number;
+  }>;
+  voucherPerformance: Array<{
+    code: string;
+    usedCount: number;
+    totalDiscountVnd: number;
+    revenueAfterDiscountVnd: number;
+  }>;
+};
+
+/** GET /admin/dashboard/report — báo cáo tài chính, cổng thanh toán, top tour, voucher. */
+export function fetchDashboardReport(
+  query: Record<string, string | undefined>,
+  init?: NextFetch,
+) {
+  return apiGet<AdminDashboardReport>(
+    `/admin/dashboard/report${buildQuery(query)}`,
     init,
   );
 }
@@ -665,6 +732,80 @@ export function resolveAdminPlace(body: {
 }) {
   return apiPost<LocationRow>("/locations/places/resolve", body);
 }
+
+/** ========================= News (ADMIN / STAFF) ========================= */
+
+export type NewsArticleRow = {
+  id: number;
+  title: string;
+  slug: string;
+  summary: string | null;
+  content: string;
+  thumbnailUrl: string | null;
+  category: string | null;
+  isPublished: boolean;
+  publishedAtUtc: string | null;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+};
+
+export type NewsListResponse = {
+  items: NewsArticleRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export function fetchAdminNews(query?: {
+  page?: number;
+  pageSize?: number;
+  isPublished?: string;
+  search?: string;
+}) {
+  const sp = new URLSearchParams();
+  if (query?.page) sp.set("page", String(query.page));
+  if (query?.pageSize) sp.set("pageSize", String(query.pageSize));
+  if (query?.isPublished) sp.set("isPublished", query.isPublished);
+  if (query?.search?.trim()) sp.set("search", query.search.trim());
+  const qs = sp.toString();
+  return apiGet<NewsListResponse>(`/news/admin/all${qs ? `?${qs}` : ""}`);
+}
+
+export function createAdminNews(body: {
+  title: string;
+  slug?: string;
+  summary?: string;
+  content: string;
+  thumbnailUrl?: string;
+  category?: string;
+  isPublished?: boolean;
+}) {
+  return apiPost<NewsArticleRow>("/news", body);
+}
+
+export function updateAdminNews(
+  id: number,
+  body: {
+    title?: string;
+    slug?: string;
+    summary?: string;
+    content?: string;
+    thumbnailUrl?: string;
+    category?: string;
+    isPublished?: boolean;
+  },
+) {
+  return apiPut<NewsArticleRow>(`/news/${id}`, body);
+}
+
+export function toggleAdminNews(id: number) {
+  return apiPatch<NewsArticleRow>(`/news/${id}/toggle`, {});
+}
+
+export function deleteAdminNews(id: number) {
+  return apiDelete<{ message: string }>(`/news/${id}`);
+}
+
 
 
 

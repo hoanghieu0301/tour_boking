@@ -21,6 +21,7 @@ import { formatVnd } from "@/lib/format";
 import { WishlistButton } from "./wishlist-button";
 import { trackBehavior } from "@/lib/client-preference";
 import TourReviews from "./tour-reviews";
+import { TourRouteWeatherSpotlight } from "./tour-route-weather-spotlight";
 
 /* ────────────────── helpers ────────────────── */
 
@@ -296,11 +297,13 @@ export default function TourDetailClient({ tour }: { tour: TourDetail }) {
 
   const [mainImgIdx, setMainImgIdx] = useState(0);
 
-  /* ── schedules ── */
-  const schedules = useMemo(
-    () => [...(tour.schedules ?? [])].sort((a, b) => +new Date(a.startDate) - +new Date(b.startDate)),
-    [tour.schedules],
-  );
+  /* ── schedules (chỉ hiển thị lịch từ hôm nay trở đi) ── */
+  const schedules = useMemo(() => {
+    const todayYmd = utcYmd(new Date());
+    return [...(tour.schedules ?? [])]
+      .filter((s) => utcYmd(new Date(s.startDate)) >= todayYmd)
+      .sort((a, b) => +new Date(a.startDate) - +new Date(b.startDate));
+  }, [tour.schedules]);
 
   const scheduleDateMap = useMemo(() => {
     const map = new Map<string, { minPrice: number; schedules: Schedule[] }>();
@@ -779,22 +782,30 @@ export default function TourDetailClient({ tour }: { tour: TourDetail }) {
                         <div className="border-b border-l border-stone-200 p-3">
                           <p className="text-xs font-semibold text-stone-900 sm:text-sm">Em bé</p>
                           <p className="text-[11px] text-stone-500 sm:text-xs">Dưới 2 tuổi</p>
-                          <p className="mt-1 text-base font-bold text-[#d92d20] sm:text-lg">
-                            {displayPrice != null ? formatVnd(Math.round(displayPrice * 0.5)) : "Liên hệ"}
+                          <p className="mt-1 text-base font-bold text-emerald-700 sm:text-lg">
+                            {tour.infantPrice != null && Number(tour.infantPrice) > 0
+                              ? formatVnd(Number(tour.infantPrice))
+                              : "Miễn phí (0đ)"}
                           </p>
                         </div>
                         <div className="p-3">
                           <p className="text-xs font-semibold text-stone-900 sm:text-sm">Trẻ em</p>
-                          <p className="text-[11px] text-stone-500 sm:text-xs">Từ 2 đến 11 tuổi</p>
+                          <p className="text-[11px] text-stone-500 sm:text-xs">Từ 5 đến 11 tuổi</p>
                           <p className="mt-1 text-base font-bold text-[#d92d20] sm:text-lg">
-                            {displayPrice != null ? formatVnd(Math.round(displayPrice * 0.9)) : "Liên hệ"}
+                            {tour.childPrice != null
+                              ? formatVnd(Number(tour.childPrice))
+                              : displayPrice != null
+                                ? formatVnd(Math.round(displayPrice * 0.5))
+                                : "Liên hệ"}
                           </p>
                         </div>
                         <div className="border-l border-stone-200 p-3">
                           <p className="text-xs font-semibold text-stone-900 sm:text-sm">Phụ thu phòng đơn</p>
-                          <p className="text-[11px] text-stone-500 sm:text-xs">&nbsp;</p>
+                          <p className="text-[11px] text-stone-500 sm:text-xs">Mỗi suất phòng đơn</p>
                           <p className="mt-1 text-base font-bold text-[#d92d20] sm:text-lg">
-                            {displayPrice != null ? formatVnd(Math.round(displayPrice * 0.32)) : "Liên hệ"}
+                            {tour.singleRoomSupplement != null && Number(tour.singleRoomSupplement) > 0
+                              ? formatVnd(Number(tour.singleRoomSupplement))
+                              : "Không áp dụng"}
                           </p>
                         </div>
                       </div>
@@ -1061,6 +1072,9 @@ export default function TourDetailClient({ tour }: { tour: TourDetail }) {
                 )}
               </section>
             )}
+
+            {/* ═══ Điểm nhấn: Bản đồ lộ trình & Thời tiết điểm đến ═══ */}
+            <TourRouteWeatherSpotlight tour={tour} />
 
             {/* ═══ Section: Lưu ý ═══ */}
             <section ref={notesRef} className="mt-10 scroll-mt-16">

@@ -130,8 +130,8 @@ export default async function ToursSearchPage({ searchParams }: Props) {
             </h1>
           </div>
         </MotionInView>
-        <MotionInView className="mt-8" delayMs={50}>
-          <div className="rounded-2xl border border-white/60 bg-white/90 p-4 shadow-sm backdrop-blur-sm sm:p-6">
+        <MotionInView className="relative z-30 mt-8" delayMs={50}>
+          <div className="rounded-2xl border border-white/60 bg-white/95 p-4 shadow-sm sm:p-6">
             <ToursFilterForm
               locations={locations}
               tags={tagOptions}
@@ -143,6 +143,11 @@ export default async function ToursSearchPage({ searchParams }: Props) {
                   | undefined,
                 budget: sp.budget as string | undefined,
                 departureDate: sp.departureDate as string | undefined,
+                tourLine: sp.tourLine as string | undefined,
+                transportType: sp.transportType as string | undefined,
+                duration: sp.duration as string | undefined,
+                minRating: sp.minRating as string | undefined,
+                sort: sp.sort as string | undefined,
                 q: sp.q as string | undefined,
               }}
             />
@@ -157,12 +162,53 @@ export default async function ToursSearchPage({ searchParams }: Props) {
           </MotionInView>
         ) : tours.length === 0 ? (
           <MotionInView className="mt-10" delayMs={40}>
-            <p className="text-center text-stone-600">Không có tour phù hợp.</p>
+            <div className="mx-auto max-w-lg rounded-2xl border border-stone-200 bg-white/90 px-6 py-8 text-center shadow-sm">
+              <p className="text-base font-semibold text-stone-800">
+                Không có tour phù hợp với bộ lọc hiện tại.
+              </p>
+              {query.departureLocationId && !query.destinationLocationId ? (
+                <p className="mt-2 text-sm text-stone-600">
+                  Mẹo: Địa điểm bạn chọn ở ô <strong>Điểm khởi hành</strong> có
+                  thể là <strong>Điểm đến</strong> của tour.
+                </p>
+              ) : (
+                <p className="mt-2 text-sm text-stone-600">
+                  Hãy thử mở rộng ngân sách, đổi ngày khởi hành hoặc xóa bớt bộ
+                  lọc.
+                </p>
+              )}
+              <div className="mt-5 flex flex-wrap justify-center gap-3">
+                {query.departureLocationId && !query.destinationLocationId ? (
+                  <Link
+                    href={`/tours?destinationLocationId=${query.departureLocationId}`}
+                    className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+                  >
+                    Tìm tour có điểm đến tại{" "}
+                    {locations.find(
+                      (l) => String(l.id) === query.departureLocationId,
+                    )?.name ?? "địa điểm này"}
+                  </Link>
+                ) : null}
+                <Link
+                  href="/tours"
+                  className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50"
+                >
+                  Xóa tất cả bộ lọc
+                </Link>
+              </div>
+            </div>
           </MotionInView>
         ) : (
           <>
+            <div className="mt-6 flex items-center justify-between text-sm text-stone-600">
+              <p>
+                Tìm thấy{" "}
+                <span className="font-bold text-stone-900">{total}</span> tour
+                phù hợp
+              </p>
+            </div>
             <MotionInView
-              className="tours-reveal-wrap mt-10 grid grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+              className="tours-reveal-wrap mt-4 grid grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
               delayMs={30}
               role="region"
               aria-label="Danh sách tour"

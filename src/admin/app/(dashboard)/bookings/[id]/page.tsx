@@ -273,11 +273,13 @@ export default function AdminBookingDetailPage() {
                 </h2>
                 <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                   <dt className="text-slate-500">Họ tên</dt>
-                  <dd>{booking.contact.fullName}</dd>
+                  <dd className="font-medium text-slate-900">{booking.contact.fullName}</dd>
                   <dt className="text-slate-500">Email</dt>
-                  <dd className="break-all">{booking.contact.email}</dd>
+                  <dd className="break-all text-slate-800">{booking.contact.email}</dd>
                   <dt className="text-slate-500">Điện thoại</dt>
-                  <dd>{booking.contact.phone}</dd>
+                  <dd className="text-slate-800">{booking.contact.phone}</dd>
+                  <dt className="text-slate-500">Địa chỉ</dt>
+                  <dd className="text-slate-700">{booking.contact.address?.trim() || "—"}</dd>
                 </dl>
               </section>
 
@@ -286,13 +288,40 @@ export default function AdminBookingDetailPage() {
                   Thanh toán &amp; số lượng
                 </h2>
                 <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-                  <dt className="text-slate-500">Tổng tiền</dt>
-                  <dd className="font-medium">
+                  <dt className="text-slate-500">Mã booking</dt>
+                  <dd className="font-mono font-semibold text-sky-700">
+                    TBK{String(booking.id).padStart(6, "0")}
+                  </dd>
+                  <dt className="text-slate-500">Tổng tiền thanh toán</dt>
+                  <dd className="font-semibold text-emerald-700">
                     {formatVnd(booking.totalAmount ?? null)}
+                  </dd>
+                  <dt className="text-slate-500">Mã giảm giá</dt>
+                  <dd className="text-slate-800">
+                    {booking.discountCode ? (
+                      <span className="inline-flex items-center gap-2">
+                        <span className="rounded bg-amber-50 px-2 py-0.5 font-mono text-xs font-semibold text-amber-800">
+                          {booking.discountCode}
+                        </span>
+                        {booking.discountAmount != null && booking.discountAmount > 0 ? (
+                          <span className="text-xs text-red-600">
+                            (-{formatVnd(booking.discountAmount)})
+                          </span>
+                        ) : null}
+                      </span>
+                    ) : (
+                      "—"
+                    )}
+                  </dd>
+                  <dt className="text-slate-500">Phụ thu phòng đơn</dt>
+                  <dd className="text-slate-800">
+                    {booking.singleRoomCount && booking.singleRoomCount > 0
+                      ? `${booking.singleRoomCount} phòng (${formatVnd(booking.singleRoomSupplementAmount ?? 0)})`
+                      : "Không"}
                   </dd>
                   <dt className="text-slate-500">Số khách (tổng)</dt>
                   <dd>{booking.numberOfPeople}</dd>
-                  <dt className="text-slate-500">Người lớn / trẻ / em bé</dt>
+                  <dt className="text-slate-500">Người lớn / Trẻ em / Em bé</dt>
                   <dd>
                     {booking.passengerCounts.adults} /{" "}
                     {booking.passengerCounts.children} /{" "}
@@ -303,32 +332,55 @@ export default function AdminBookingDetailPage() {
                 </dl>
               </section>
 
-              {booking.notes ? (
-                <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <h2 className="text-sm font-semibold text-slate-800">Ghi chú</h2>
-                  <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">
-                    {booking.notes}
-                  </p>
-                </section>
-              ) : null}
+              <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 className="text-sm font-semibold text-slate-800">Ghi chú của khách</h2>
+                <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">
+                  {booking.notes?.trim() || "Không có ghi chú."}
+                </p>
+              </section>
 
               <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h2 className="text-sm font-semibold text-slate-800">
-                  Hành khách
+                  Danh sách hành khách ({booking.passengers.length})
                 </h2>
-                <ul className="mt-3 divide-y divide-slate-100 text-sm">
-                  {booking.passengers.map((p) => (
-                    <li
-                      key={p.id}
-                      className="flex flex-wrap justify-between gap-2 py-2"
-                    >
-                      <span className="font-medium text-slate-900">
-                        {p.fullName}
-                      </span>
-                      <span className="text-slate-500">{p.ageCategory}</span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-xs text-slate-500">
+                        <th className="py-2 pr-3 font-medium">Họ tên</th>
+                        <th className="py-2 pr-3 font-medium">Nhóm tuổi</th>
+                        <th className="py-2 pr-3 font-medium">Ngày sinh</th>
+                        <th className="py-2 pr-3 font-medium">Giới tính</th>
+                        <th className="py-2 font-medium">Hộ chiếu / CCCD</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {booking.passengers.map((p) => (
+                        <tr key={p.id}>
+                          <td className="py-2 pr-3 font-medium text-slate-900">
+                            {p.fullName}
+                          </td>
+                          <td className="py-2 pr-3 text-slate-600">
+                            {p.ageCategory === "ADULT"
+                              ? "Người lớn (12+)"
+                              : p.ageCategory === "CHILD"
+                                ? "Trẻ em (5–11)"
+                                : "Em bé (<2t)"}
+                          </td>
+                          <td className="py-2 pr-3 text-slate-600">
+                            {p.dateOfBirth ? formatDateVi(p.dateOfBirth) : "—"}
+                          </td>
+                          <td className="py-2 pr-3 text-slate-600">
+                            {p.gender?.trim() || "—"}
+                          </td>
+                          <td className="py-2 text-slate-600">
+                            {p.passportNumber?.trim() || "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </section>
             </div>
           ) : !err ? (

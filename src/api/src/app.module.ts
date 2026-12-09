@@ -14,6 +14,7 @@ import { WishlistModule } from './wishlist/wishlist.module';
 import { NotificationModule } from './notification/notification.module';
 import { PreferenceModule } from './preference/preference.module';
 import { AdminModule } from './admin/admin.module';
+import { NewsModule } from './news/news.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { AdminModule } from './admin/admin.module';
     NotificationModule,
     WishlistModule,
     PreferenceModule,
+    NewsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

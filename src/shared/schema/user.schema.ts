@@ -1,30 +1,49 @@
 import { z } from 'zod'
 
 function normalizeVnPhoneInput(s: string): string {
-  let p = s.replace(/\s/g, '')
+  let p = s.replace(/[\s.-]/g, '')
   if (p.startsWith('+84')) p = `0${p.slice(3)}`
   else if (p.startsWith('84') && p.length >= 10) p = `0${p.slice(2)}`
   return p
 }
 
-const vnPhoneSchema = z
+export const vnPhoneSchema = z
   .string()
-  .min(9)
-  .max(20)
+  .trim()
+  .min(9, 'Số điện thoại phải có ít nhất 9 chữ số')
+  .max(20, 'Số điện thoại quá dài')
   .transform((s) => normalizeVnPhoneInput(s))
   .refine((phone) => /^0[0-9]{9,10}$/.test(phone), {
-    message: 'Số điện thoại không hợp lệ',
+    message: 'Số điện thoại Việt Nam không hợp lệ (bắt đầu bằng 0, gồm 10–11 số)',
   })
 
 /** Đăng ký công khai — luôn tạo USER (không cho client chọn ADMIN). */
 export const RegisterPublicSchema = z
   .object({
-    email: z.string().email(),
-    firstName: z.string().min(1).max(100),
-    lastName: z.string().min(1).max(100),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email('Email không hợp lệ'),
+    firstName: z
+      .string()
+      .trim()
+      .min(1, 'Vui lòng nhập họ')
+      .max(100, 'Họ tối đa 100 ký tự'),
+    lastName: z
+      .string()
+      .trim()
+      .min(1, 'Vui lòng nhập tên')
+      .max(100, 'Tên tối đa 100 ký tự'),
     phone: vnPhoneSchema,
-    password: z.string().min(8),
-    passwordConfirm: z.string().min(8),
+    password: z
+      .string()
+      .trim()
+      .min(8, 'Mật khẩu phải có ít nhất 8 ký tự'),
+    passwordConfirm: z
+      .string()
+      .trim()
+      .min(8, 'Mật khẩu xác nhận phải có ít nhất 8 ký tự'),
   })
   .refine((d) => d.password === d.passwordConfirm, {
     message: 'Mật khẩu xác nhận không khớp',
@@ -41,7 +60,7 @@ export const RegisterSuccessSchema = z.object({
 export type RegisterSuccessResponse = z.infer<typeof RegisterSuccessSchema>
 
 export const VerifyEmailSchema = z.object({
-  token: z.string().min(1),
+  token: z.string().trim().min(1),
 })
 
 /** @deprecated dùng RegisterPublicSchema cho API register */
@@ -49,10 +68,11 @@ export const CreateUserSchema = RegisterPublicSchema
 
 export type CreateUserRequest = z.infer<typeof CreateUserSchema>
 
+export const RoleSchema = z.enum(['ADMIN', 'STAFF', 'USER'])
 
 export const UpdateUserSchema = z.object({
-  name: z.string().optional(),
-  role: z.enum(['ADMIN', 'USER']).optional()
+  name: z.string().trim().optional(),
+  role: RoleSchema.optional(),
 })
 
 export type UpdateUserRequest = z.infer<typeof UpdateUserSchema>
@@ -63,33 +83,33 @@ export const UserResponseSchema = z.object({
   firstName: z.string().nullable(),
   lastName: z.string().nullable(),
   status: z.enum(['ACTIVE', 'INACTIVE', 'BANNED']),
-  role: z.enum(['ADMIN', 'USER']),
+  role: RoleSchema,
   hasPassword: z.boolean(),
 })
 
 export type UserResponse = z.infer<typeof UserResponseSchema>
 
-// auth 
+// auth
 export const LoginSchema = z.object({
-  email: z.string(),
-  password: z.string(),
-  rememberMe: z.boolean().optional()
+  email: z.string().trim().toLowerCase().min(1, 'Vui lòng nhập email'),
+  password: z.string().trim().min(1, 'Vui lòng nhập mật khẩu'),
+  rememberMe: z.boolean().optional(),
 })
 
 export type LoginRequest = z.infer<typeof LoginSchema>
 
 export const ForgotPasswordSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().toLowerCase().email('Email không hợp lệ'),
 })
 
 export const ResetPasswordSchema = z.object({
-  token: z.string().min(1),
-  password: z.string().min(8),
+  token: z.string().trim().min(1),
+  password: z.string().trim().min(8, 'Mật khẩu mới phải có ít nhất 8 ký tự'),
 })
 
 export const ChangePasswordSchema = z.object({
-  currentPassword: z.string().min(1).optional(),
-  newPassword: z.string().min(8),
+  currentPassword: z.string().trim().min(1).optional(),
+  newPassword: z.string().trim().min(8, 'Mật khẩu mới phải có ít nhất 8 ký tự'),
 })
 
 export const OAuthGoogleSchema = z.object({
@@ -99,4 +119,3 @@ export const OAuthGoogleSchema = z.object({
 export const OAuthFacebookSchema = z.object({
   accessToken: z.string().min(1),
 })
-

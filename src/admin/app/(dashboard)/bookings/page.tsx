@@ -90,6 +90,7 @@ export default function AdminBookingsPage() {
         "Ngày đặt",
         "Trạng thái đơn",
         "Yêu cầu hủy",
+        "Ghi chú",
       ];
 
       const exportData = dataRows.map((b) => [
@@ -104,6 +105,7 @@ export default function AdminBookingsPage() {
         formatDateTimeVi(b.bookingDateUtc ?? null),
         labelBookingStatus(b.status),
         b.cancellationRequestState === "PENDING" ? "Chờ duyệt hủy" : "Không",
+        b.notes ?? "",
       ]);
 
       exportToCsv(
@@ -197,6 +199,7 @@ export default function AdminBookingsPage() {
                   <th className="px-4 py-3 font-medium">Người</th>
                   <th className="px-4 py-3 font-medium">Đặt lúc</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
+                  <th className="px-4 py-3 font-medium">Ghi chú</th>
                   <th className="px-4 py-3 text-right font-medium">Chi tiết</th>
                 </tr>
               </thead>
@@ -245,6 +248,11 @@ export default function AdminBookingsPage() {
                           </span>
                         ) : null}
                       </div>
+                    </td>
+                    <td className="max-w-[180px] px-4 py-3 text-xs text-slate-600">
+                      <span className="line-clamp-2" title={row.notes ?? ""}>
+                        {row.notes?.trim() || "—"}
+                      </span>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link

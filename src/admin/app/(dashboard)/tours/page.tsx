@@ -37,33 +37,24 @@ import {
   TOUR_LINE_VALUES,
 } from "@/lib/format";
 import { TourImage } from "@/components/tour-image";
+import { exportToExcel } from "@/lib/export-excel";
 
 function isTourLineParam(v: string): v is (typeof TOUR_LINE_VALUES)[number] {
   return (TOUR_LINE_VALUES as readonly string[]).includes(v);
 }
 
-function exportToursToCsv(rows: TourListItem[]) {
-  const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
-  const header = ["ID", "Tên tour", "Mô tả", "Giá (VND)", "Hiển thị"];
-  const lines = rows.map((r) =>
-    [
-      String(r.id),
+function exportToursToExcel(rows: TourListItem[]) {
+  exportToExcel(
+    `tour-export-${new Date().toISOString().slice(0, 10)}`,
+    ["ID", "Tên tour", "Mô tả", "Giá (VND)", "Hiển thị"],
+    rows.map((r) => [
+      r.id,
       r.name ?? "",
       (r.description ?? "").replace(/\r?\n/g, " "),
-      r.basePrice != null ? String(Math.round(Number(r.basePrice))) : "",
+      r.basePrice != null ? Math.round(Number(r.basePrice)) : "",
       r.isActive ? "Có" : "Không",
-    ]
-      .map(esc)
-      .join(","),
+    ]),
   );
-  const csv = `\uFEFF${[header.map(esc).join(","), ...lines].join("\r\n")}`;
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `tour-export-${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 function AdminToursPageInner() {
@@ -364,20 +355,19 @@ function AdminToursPageInner() {
               <button
                 type="button"
                 disabled={rows.length === 0}
-                onClick={() => exportToursToCsv(rows)}
+                onClick={() => exportToursToExcel(rows)}
                 className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50"
               >
                 <Download className="h-4 w-4" />
                 Xuất thành Excel
               </button>
-              <button
-                type="button"
-                onClick={() => setDrawer({ mode: "create" })}
+              <Link
+                href="/tours/new"
                 className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#ff6600] px-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#e65c00]"
               >
                 <Plus className="h-4 w-4" />
                 Thêm tour
-              </button>
+              </Link>
             </div>
           </div>
 
@@ -489,17 +479,14 @@ function AdminToursPageInner() {
                             >
                               <Eye className="h-4 w-4" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setDrawer({ tourId: row.id, mode: "edit" })
-                              }
+                            <Link
+                              href={`/tours/${row.id}/edit`}
                               className="inline-flex rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-[#ff6600]"
                               aria-label="Sửa"
                               title="Chỉnh sửa"
                             >
                               <Pencil className="h-4 w-4" />
-                            </button>
+                            </Link>
                             <button
                               type="button"
                               disabled={deletingId === row.id}

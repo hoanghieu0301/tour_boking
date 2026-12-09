@@ -3,6 +3,8 @@
 export type LocationBrief = {
   id: number;
   name?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 export type TourScheduleBrief = {
@@ -21,6 +23,8 @@ export type TourListItem = {
   description?: string | null;
   durationDays?: number | null;
   basePrice?: number | null;
+  childPrice?: number | null;
+  infantPrice?: number | null;
   /** Phụ thu phòng đơn (VND / suất), null = chưa cấu hình */
   singleRoomSupplement?: number | null;
   maxPeople?: number | null;

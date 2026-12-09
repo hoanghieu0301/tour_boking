@@ -35,17 +35,27 @@ function iso(d: Date | null | undefined): string | null {
   return d.toISOString()
 }
 
+const VALID_SCHEDULE_STATUSES = new Set(['OPEN', 'CLOSED', 'FULL', 'CANCELLED'])
+
 function validateSchedulePayload(
   startDate: Date,
   endDate: Date,
   availableSeats?: number | null,
   bookedSeats?: number | null,
+  priceOverride?: number | null,
+  status?: string | null,
 ) {
   if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
-    throw new BadRequestException('Invalid schedule date')
+    throw new BadRequestException('Ngày khởi hành hoặc ngày kết thúc không hợp lệ')
   }
-  if (endDate <= startDate) {
-    throw new BadRequestException('Schedule endDate must be after startDate')
+  if (endDate < startDate) {
+    throw new BadRequestException('Ngày kết thúc phải sau hoặc bằng ngày khởi hành')
+  }
+  if (availableSeats != null && availableSeats < 1) {
+    throw new BadRequestException('Số chỗ tối đa của lịch phải lớn hơn hoặc bằng 1')
+  }
+  if (bookedSeats != null && bookedSeats < 0) {
+    throw new BadRequestException('Số chỗ đã đặt không được âm')
   }
   if (
     availableSeats != null &&
@@ -53,7 +63,15 @@ function validateSchedulePayload(
     bookedSeats > availableSeats
   ) {
     throw new BadRequestException(
-      'Schedule bookedSeats cannot exceed availableSeats',
+      'Số chỗ đã đặt không được vượt quá tổng số chỗ',
+    )
+  }
+  if (priceOverride != null && priceOverride < 0) {
+    throw new BadRequestException('Giá riêng của lịch không được âm')
+  }
+  if (status && !VALID_SCHEDULE_STATUSES.has(status.trim().toUpperCase())) {
+    throw new BadRequestException(
+      'Trạng thái lịch không hợp lệ (OPEN, CLOSED, FULL, CANCELLED)',
     )
   }
 }
@@ -75,6 +93,41 @@ function budgetWhere(
       return { basePrice: { gte: 20 * m } }
     default:
       return {}
+  }
+}
+
+function durationWhere(
+  duration: z.infer<typeof TourListQuerySchema>['duration'],
+): Prisma.TourWhereInput {
+  switch (duration) {
+    case '1':
+      return { durationDays: 1 }
+    case '2_3':
+      return { durationDays: { gte: 2, lte: 3 } }
+    case '4_5':
+      return { durationDays: { gte: 4, lte: 5 } }
+    case '6_plus':
+      return { durationDays: { gte: 6 } }
+    default:
+      return {}
+  }
+}
+
+function tourOrderBy(
+  sort: z.infer<typeof TourListQuerySchema>['sort'],
+): Prisma.TourOrderByWithRelationInput[] {
+  switch (sort) {
+    case 'price_asc':
+      return [{ basePrice: 'asc' }, { id: 'desc' }]
+    case 'price_desc':
+      return [{ basePrice: 'desc' }, { id: 'desc' }]
+    case 'rating_desc':
+      return [{ ratingAvg: 'desc' }, { totalReviews: 'desc' }, { id: 'desc' }]
+    case 'popular':
+      return [{ totalReviews: 'desc' }, { isFeatured: 'desc' }, { id: 'desc' }]
+    case 'newest':
+    default:
+      return [{ createdAtUtc: 'desc' }, { id: 'desc' }]
   }
 }
 
@@ -109,16 +162,54 @@ export class TourService {
       }
     }
 
+    let depIds: number[] | undefined
+    if (query.departureLocationId != null) {
+      const loc = await this.prisma.location.findUnique({
+        where: { id: query.departureLocationId },
+        select: { name: true },
+      })
+      if (loc?.name) {
+        const sameName = await this.prisma.location.findMany({
+          where: { name: loc.name },
+          select: { id: true },
+        })
+        depIds = sameName.map((x) => x.id)
+      } else {
+        depIds = [query.departureLocationId]
+      }
+    }
+
+    let destIds: number[] | undefined
+    if (query.destinationLocationId != null) {
+      const loc = await this.prisma.location.findUnique({
+        where: { id: query.destinationLocationId },
+        select: { name: true },
+      })
+      if (loc?.name) {
+        const sameName = await this.prisma.location.findMany({
+          where: { name: loc.name },
+          select: { id: true },
+        })
+        destIds = sameName.map((x) => x.id)
+      } else {
+        destIds = [query.destinationLocationId]
+      }
+    }
+
     const where: Prisma.TourWhereInput = {
-      ...(query.departureLocationId != null
-        ? { departureLocationId: query.departureLocationId }
+      ...(depIds != null
+        ? { departureLocationId: depIds.length === 1 ? depIds[0] : { in: depIds } }
         : {}),
-      ...(query.destinationLocationId != null
-        ? { destinationLocationId: query.destinationLocationId }
+      ...(destIds != null
+        ? { destinationLocationId: destIds.length === 1 ? destIds[0] : { in: destIds } }
         : {}),
       isActive,
       ...(query.q ? { name: { contains: query.q } } : {}),
       ...budgetWhere(query.budget),
+      ...durationWhere(query.duration),
+      ...(query.minRating != null
+        ? { ratingAvg: { gte: query.minRating } }
+        : {}),
       ...(query.tourLine ? { tourLine: query.tourLine } : {}),
       ...(query.transportType ? { transportType: query.transportType } : {}),
       ...(query.featured === 'true' ? { isFeatured: true } : {}),
@@ -153,7 +244,7 @@ export class TourService {
         this.prisma.tour.findMany({
           where,
           include: listInclude,
-          orderBy: [{ createdAtUtc: 'desc' }, { id: 'desc' }],
+          orderBy: tourOrderBy(query.sort),
           skip: (page - 1) * pageSize,
           take: pageSize,
         }),
@@ -169,7 +260,7 @@ export class TourService {
     const rows = await this.prisma.tour.findMany({
       where,
       include: listInclude,
-      orderBy: [{ createdAtUtc: 'desc' }, { id: 'desc' }],
+      orderBy: tourOrderBy(query.sort),
     })
 
     return rows.map((t) => this.mapTourListRow(t))
@@ -193,8 +284,8 @@ export class TourService {
     isActive: boolean | null
     isFeatured: boolean | null
     createdAtUtc: Date | null
-    departureLocation: { id: number; name: string | null } | null
-    destinationLocation: { id: number; name: string | null } | null
+    departureLocation: { id: number; name: string | null; latitude?: unknown; longitude?: unknown } | null
+    destinationLocation: { id: number; name: string | null; latitude?: unknown; longitude?: unknown } | null
     schedules: Array<{
       id: number
       startDate: Date
@@ -215,6 +306,8 @@ export class TourService {
       description: t.description,
       durationDays: t.durationDays,
       basePrice: num(t.basePrice),
+      childPrice: num((t as { childPrice?: unknown }).childPrice),
+      infantPrice: num((t as { infantPrice?: unknown }).infantPrice),
       maxPeople: t.maxPeople,
       thumbnailUrl: t.thumbnailUrl,
       ratingAvg: t.ratingAvg,
@@ -225,10 +318,20 @@ export class TourService {
       isFeatured: t.isFeatured ?? false,
       createdAtUtc: iso(t.createdAtUtc),
       departureLocation: t.departureLocation
-        ? { id: t.departureLocation.id, name: t.departureLocation.name }
+        ? {
+            id: t.departureLocation.id,
+            name: t.departureLocation.name,
+            latitude: num(t.departureLocation.latitude),
+            longitude: num(t.departureLocation.longitude),
+          }
         : undefined,
       destinationLocation: t.destinationLocation
-        ? { id: t.destinationLocation.id, name: t.destinationLocation.name }
+        ? {
+            id: t.destinationLocation.id,
+            name: t.destinationLocation.name,
+            latitude: num(t.destinationLocation.latitude),
+            longitude: num(t.destinationLocation.longitude),
+          }
         : undefined,
       tags:
         t.tags?.map((m) => ({
@@ -252,8 +355,12 @@ export class TourService {
     const t = await this.prisma.tour.findUnique({
       where: { id },
       include: {
-        departureLocation: { select: { id: true, name: true } },
-        destinationLocation: { select: { id: true, name: true } },
+        departureLocation: {
+          select: { id: true, name: true, latitude: true, longitude: true },
+        },
+        destinationLocation: {
+          select: { id: true, name: true, latitude: true, longitude: true },
+        },
         images: { orderBy: { id: 'asc' } },
         videos: { orderBy: { id: 'asc' } },
         schedules: { orderBy: { startDate: 'asc' } },
@@ -288,6 +395,8 @@ export class TourService {
       description: t.description,
       durationDays: t.durationDays,
       basePrice: num(t.basePrice),
+      childPrice: num((t as { childPrice?: unknown }).childPrice),
+      infantPrice: num((t as { infantPrice?: unknown }).infantPrice),
       maxPeople: t.maxPeople,
       thumbnailUrl: t.thumbnailUrl,
       ratingAvg: t.ratingAvg,
@@ -302,10 +411,20 @@ export class TourService {
       exclusions: t.exclusions,
       cancellationPolicy: t.cancellationPolicy,
       departureLocation: t.departureLocation
-        ? { id: t.departureLocation.id, name: t.departureLocation.name }
+        ? {
+            id: t.departureLocation.id,
+            name: t.departureLocation.name,
+            latitude: num(t.departureLocation.latitude),
+            longitude: num(t.departureLocation.longitude),
+          }
         : undefined,
       destinationLocation: t.destinationLocation
-        ? { id: t.destinationLocation.id, name: t.destinationLocation.name }
+        ? {
+            id: t.destinationLocation.id,
+            name: t.destinationLocation.name,
+            latitude: num(t.destinationLocation.latitude),
+            longitude: num(t.destinationLocation.longitude),
+          }
         : undefined,
       images: t.images.map((i) => ({
         id: i.id,
@@ -411,6 +530,8 @@ export class TourService {
         new Date(s.endDate),
         s.availableSeats,
         s.bookedSeats,
+        s.priceOverride,
+        s.status,
       )
     })
 
@@ -424,6 +545,9 @@ export class TourService {
           description: body.description,
           durationDays: body.durationDays,
           basePrice: body.basePrice,
+          childPrice: body.childPrice,
+          infantPrice: body.infantPrice,
+          singleRoomSupplement: body.singleRoomSupplement,
           maxPeople: body.maxPeople,
           thumbnailUrl: body.thumbnailUrl || undefined,
           tourLine: body.tourLine,
@@ -513,6 +637,9 @@ export class TourService {
           description: body.description,
           durationDays: body.durationDays,
           basePrice: body.basePrice,
+          childPrice: body.childPrice,
+          infantPrice: body.infantPrice,
+          singleRoomSupplement: body.singleRoomSupplement,
           maxPeople: body.maxPeople,
           thumbnailUrl: body.thumbnailUrl,
           tourLine: body.tourLine,
@@ -582,6 +709,8 @@ export class TourService {
       endDate,
       body.availableSeats,
       body.bookedSeats,
+      body.priceOverride,
+      body.status,
     )
     const s = await this.prisma.tourSchedule.create({
       data: {
@@ -634,6 +763,8 @@ export class TourService {
       nextEndDate,
       nextAvailableSeats,
       nextBookedSeats,
+      body.priceOverride ?? num(current.priceOverride),
+      body.status ?? current.status,
     )
 
     const s = await this.prisma.tourSchedule.update({

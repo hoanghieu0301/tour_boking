@@ -1,4 +1,4 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common'
+﻿import { Controller, Get, Query, UseGuards } from '@nestjs/common'
 import { TsRestHandler } from '@ts-rest/nest'
 import { bookingContract } from '../../../shared/contracts/booking.contract'
 import { BookingService } from './booking.service'
@@ -9,8 +9,8 @@ import { RolesGuard } from '../../common/guards/roles.guard'
 import { Roles } from '../../common/decorators/roles.decorator'
 
 /**
- * Thứ tự route: segment tĩnh (`/me`, `/admin/...`, `/by-tour/...`) trước `/:id`
- * để không bị nuốt nhầm (vd. `by-tour` thành id).
+ * Thá»© tá»± route: segment tÄ©nh (`/me`, `/admin/...`, `/by-tour/...`) trÆ°á»›c `/:id`
+ * Ä‘á»ƒ khÃ´ng bá»‹ nuá»‘t nháº§m (vd. `by-tour` thÃ nh id).
  */
 @Controller('bookings')
 export class BookingController {
@@ -33,7 +33,7 @@ export class BookingController {
 
   @TsRestHandler(bookingContract.getAdminTourSchedulesOverview)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   getAdminTourSchedulesOverview() {
     return async ({ query }: { query: Record<string, unknown> }) => {
       const body = await this.bookingService.getAdminTourSchedulesOverview(
@@ -45,7 +45,7 @@ export class BookingController {
 
   @TsRestHandler(bookingContract.getBookingsByTour)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   getBookingsByTour() {
     return async ({ params }: { params: { tourId: string } }) => {
       const body = await this.bookingService.getBookingsGroupedByTour(
@@ -57,7 +57,7 @@ export class BookingController {
 
   @TsRestHandler(bookingContract.getBookings)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   getBookings() {
     return async ({ query }: { query: Record<string, unknown> }) => {
       const body = await this.bookingService.getBookings(query as any)
@@ -96,7 +96,7 @@ export class BookingController {
 
   @TsRestHandler(bookingContract.approveBookingCancellation)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   approveBookingCancellation() {
     return async ({ params }: { params: { id: string } }) => {
       const body = await this.bookingService.approveBookingCancellation(
@@ -108,7 +108,7 @@ export class BookingController {
 
   @TsRestHandler(bookingContract.rejectBookingCancellation)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   rejectBookingCancellation() {
     return async ({
       params,
@@ -127,7 +127,7 @@ export class BookingController {
 
   @TsRestHandler(bookingContract.updateBookingStatus)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   updateBookingStatus() {
     return async ({ params, body }: { params: { id: string }; body: any }) => {
       const result = await this.bookingService.updateBookingStatus(

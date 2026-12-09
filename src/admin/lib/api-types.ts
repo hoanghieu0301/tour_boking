@@ -14,6 +14,9 @@ export type TourListItem = {
   description?: string | null;
   durationDays?: number | null;
   basePrice?: number | null;
+  childPrice?: number | null;
+  infantPrice?: number | null;
+  singleRoomSupplement?: number | null;
   maxPeople?: number | null;
   thumbnailUrl?: string | null;
   ratingAvg?: number | null;
@@ -269,6 +272,9 @@ export type CreateTourInput = {
   description?: string;
   durationDays?: number;
   basePrice?: number;
+  childPrice?: number;
+  infantPrice?: number;
+  singleRoomSupplement?: number;
   maxPeople?: number;
   thumbnailUrl?: string;
   tourLine?: TourLine;
@@ -294,6 +300,9 @@ export type UpdateTourInput = {
   description?: string | null;
   durationDays?: number | null;
   basePrice?: number | null;
+  childPrice?: number | null;
+  infantPrice?: number | null;
+  singleRoomSupplement?: number | null;
   maxPeople?: number | null;
   thumbnailUrl?: string | null;
   tourLine?: TourLine | null;
@@ -312,7 +321,7 @@ export type DeleteTourResponse = {
 
 /** ========================= Users (ADMIN) ========================= */
 
-export type UserRole = "ADMIN" | "USER";
+export type UserRole = "ADMIN" | "STAFF" | "USER";
 export type UserStatus = "ACTIVE" | "INACTIVE" | "BANNED";
 
 export type AdminUser = {
@@ -324,9 +333,20 @@ export type AdminUser = {
   role: UserRole;
 };
 
+export type CreateUserInput = {
+  email: string;
+  firstName: string;
+  lastName: string;
+  phone?: string;
+  password: string;
+  role: UserRole;
+};
+
 export type UpdateUserInput = {
   firstName?: string;
   lastName?: string;
+  role?: UserRole;
+  status?: UserStatus;
 };
 
 export type DeleteUserResponse = {
@@ -395,6 +415,10 @@ export type BookingListItem = {
 /** Chi tiết booking (admin): schedule đủ field ghế */
 export type BookingDetail = Omit<BookingListItem, "schedule"> & {
   schedule: BookingScheduleFull;
+  discountCode?: string | null;
+  discountAmount?: number | null;
+  singleRoomCount?: number | null;
+  singleRoomSupplementAmount?: number | null;
 };
 
 export type UpdateBookingStatusBody = {

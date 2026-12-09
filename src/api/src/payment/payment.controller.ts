@@ -1,4 +1,4 @@
-import {
+﻿import {
   BadRequestException,
   Body,
   Controller,
@@ -24,10 +24,10 @@ const PAYMENT_STATUSES: PaymentStatus[] = ['PENDING', 'SUCCESS', 'FAILED']
 export class PaymentController {
   constructor(private readonly paymentService: PaymentService) {}
 
-  /** Admin: danh sách thanh toán (lọc theo status / booking). */
+  /** Admin: danh sÃ¡ch thanh toÃ¡n (lá»c theo status / booking). */
   @Get('admin')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   async listAdmin(
     @Query('status') status?: string,
     @Query('bookingId') bookingId?: string,
@@ -38,7 +38,7 @@ export class PaymentController {
     let st: PaymentStatus | undefined
     if (status != null && status !== '') {
       if (!PAYMENT_STATUSES.includes(status as PaymentStatus)) {
-        throw new BadRequestException('status phải là PENDING, SUCCESS hoặc FAILED')
+        throw new BadRequestException('status pháº£i lÃ  PENDING, SUCCESS hoáº·c FAILED')
       }
       st = status as PaymentStatus
     }
@@ -46,28 +46,28 @@ export class PaymentController {
     if (bookingId != null && bookingId !== '') {
       bid = Number(bookingId)
       if (!Number.isFinite(bid)) {
-        throw new BadRequestException('bookingId không hợp lệ')
+        throw new BadRequestException('bookingId khÃ´ng há»£p lá»‡')
       }
     }
     let t: number | undefined
     if (take != null && take !== '') {
       t = Number(take)
       if (!Number.isFinite(t)) {
-        throw new BadRequestException('take không hợp lệ')
+        throw new BadRequestException('take khÃ´ng há»£p lá»‡')
       }
     }
     let pg: number | undefined
     if (page != null && page !== '') {
       pg = Number(page)
       if (!Number.isFinite(pg) || pg < 1) {
-        throw new BadRequestException('page không hợp lệ')
+        throw new BadRequestException('page khÃ´ng há»£p lá»‡')
       }
     }
     let ps: number | undefined
     if (pageSize != null && pageSize !== '') {
       ps = Number(pageSize)
       if (!Number.isFinite(ps) || ps < 1) {
-        throw new BadRequestException('pageSize không hợp lệ')
+        throw new BadRequestException('pageSize khÃ´ng há»£p lá»‡')
       }
     }
     return this.paymentService.listForAdmin({
@@ -88,7 +88,7 @@ export class PaymentController {
   ) {
     const bookingId = Number(body?.bookingId)
     if (!Number.isFinite(bookingId)) {
-      throw new BadRequestException('bookingId không hợp lệ')
+      throw new BadRequestException('bookingId khÃ´ng há»£p lá»‡')
     }
     const ip =
       (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||

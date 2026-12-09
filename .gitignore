@@ -40,3 +40,4 @@ next-env.d.ts
 
 # Large docs / temp reports (optional)
 *.docx
+*.zip

@@ -1,4 +1,4 @@
-import {
+﻿import {
   Body,
   Controller,
   Delete,
@@ -22,7 +22,7 @@ import {
 
 @Controller('admin/vouchers')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('ADMIN')
+@Roles('ADMIN', 'STAFF')
 export class AdminVoucherController {
   constructor(private readonly voucherService: AdminVoucherService) {}
 

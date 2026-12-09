@@ -31,7 +31,7 @@ export type NotificationRealtimePayload = {
 @Injectable()
 @WebSocketGateway({
   namespace: '/notifications',
-  cors: { origin: WS_ORIGINS, credentials: true },
+  cors: { origin: true, credentials: true },
 })
 export class NotificationGateway
   implements OnGatewayConnection, OnGatewayDisconnect

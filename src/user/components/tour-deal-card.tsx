@@ -11,6 +11,7 @@ import type { TourListItem } from "@/lib/api-types";
 import { formatVnd } from "@/lib/format";
 import { WishlistButton } from "./wishlist-button";
 import { DealCountdown } from "./deal-countdown";
+import { TourCardImage } from "./tour-card-image";
 
 const gradients = [
   "from-cyan-600 to-blue-800",
@@ -54,7 +55,13 @@ export function TourDealCard({ tour, variant = "deal" }: Props) {
   const id = String(tour.id);
   const dep = tour.departureLocation?.name ?? "—";
   const schedules = tour.schedules ?? [];
-  const first = schedules[0];
+  const todayMs = new Date().setHours(0, 0, 0, 0);
+  const first =
+    schedules.find((s) => {
+      if (!s.startDate) return false;
+      const t = new Date(s.startDate).getTime();
+      return !Number.isNaN(t) && t >= todayMs;
+    }) ?? schedules[0];
   const startIso = first?.startDate ?? null;
   const remainingSeats =
     first?.remainingSeats ?? tour.maxPeople ?? null;
@@ -82,18 +89,11 @@ export function TourDealCard({ tour, variant = "deal" }: Props) {
   return (
     <article className="group flex h-full w-full max-w-[320px] flex-col overflow-hidden rounded-xl border border-stone-200/80 bg-white shadow-sm ring-1 ring-black/[0.03] transition duration-300 ease-out hover:-translate-y-1 hover:shadow-lg hover:ring-black/[0.06] sm:max-w-none">
       <div className="relative h-[168px] shrink-0 overflow-hidden bg-stone-100 sm:h-[180px]">
-        {tour.thumbnailUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={tour.thumbnailUrl}
-            alt=""
-            className="h-full w-full object-cover transition duration-500 ease-out group-hover:scale-105"
-          />
-        ) : (
-          <div
-            className={`h-full w-full bg-gradient-to-br ${gradient} opacity-95`}
-          />
-        )}
+        <TourCardImage
+          src={tour.thumbnailUrl}
+          alt={tour.name}
+          gradient={gradient}
+        />
         <div className="absolute left-2 top-2 z-10">
           <WishlistButton
             tourId={tour.id}
