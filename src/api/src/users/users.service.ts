@@ -177,6 +177,10 @@ export class UsersService {
       }
       if (data.status !== undefined) {
         patch.status = data.status
+        if (data.status === 'ACTIVE' && !user.emailVerified) {
+          patch.emailVerified = true
+          patch.emailVerifiedAtUtc = new Date()
+        }
       }
     }
 

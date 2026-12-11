@@ -292,9 +292,11 @@ export default function AdminBookingDetailPage() {
                   <dd className="font-mono font-semibold text-sky-700">
                     TBK{String(booking.id).padStart(6, "0")}
                   </dd>
-                  <dt className="text-slate-500">Tổng tiền thanh toán</dt>
-                  <dd className="font-semibold text-emerald-700">
-                    {formatVnd(booking.totalAmount ?? null)}
+                  <dt className="text-slate-500">Giá gốc (tạm tính)</dt>
+                  <dd className="font-medium text-slate-800">
+                    {booking.totalAmount != null
+                      ? formatVnd(booking.totalAmount + (booking.discountAmount ?? 0))
+                      : "—"}
                   </dd>
                   <dt className="text-slate-500">Mã giảm giá</dt>
                   <dd className="text-slate-800">
@@ -318,6 +320,10 @@ export default function AdminBookingDetailPage() {
                     {booking.singleRoomCount && booking.singleRoomCount > 0
                       ? `${booking.singleRoomCount} phòng (${formatVnd(booking.singleRoomSupplementAmount ?? 0)})`
                       : "Không"}
+                  </dd>
+                  <dt className="text-slate-500">Tổng tiền thanh toán</dt>
+                  <dd className="font-semibold text-emerald-700">
+                    {formatVnd(booking.totalAmount ?? null)}
                   </dd>
                   <dt className="text-slate-500">Số khách (tổng)</dt>
                   <dd>{booking.numberOfPeople}</dd>
