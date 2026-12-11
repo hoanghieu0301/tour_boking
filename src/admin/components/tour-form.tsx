@@ -316,6 +316,7 @@ export function TourForm({
     buildInitialFields(initialDetail, locations),
   );
   const [err, setErr] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [scheduleDrafts, setScheduleDrafts] = useState<ScheduleDraft[]>([]);
   const [itineraryDrafts, setItineraryDrafts] = useState<ItineraryDraft[]>([]);
@@ -397,6 +398,28 @@ export function TourForm({
 
   function set<K extends keyof Fields>(key: K, value: Fields[K]) {
     setFields((f) => ({ ...f, [key]: value }));
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }
+
+  function validateScheduleDuration(
+    start: Date,
+    end: Date,
+    durationDaysStr: string,
+  ): string | null {
+    const dur = Number(durationDaysStr);
+    if (!durationDaysStr.trim() || !Number.isFinite(dur) || dur < 1) return null;
+    const sDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+    const eDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+    const spanDays = Math.round((eDay.getTime() - sDay.getTime()) / 86400000) + 1;
+    if (spanDays !== Math.floor(dur)) {
+      return `Lịch khởi hành kéo dài ${spanDays} ngày, không khớp với Số ngày của tour (${Math.floor(dur)} ngày).`;
+    }
+    return null;
   }
 
   async function onThumbFile(file: File | undefined) {
@@ -463,16 +486,43 @@ export function TourForm({
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErr(null);
+    const nextFieldErrors: Record<string, string> = {};
     const dep = Number(fields.departureLocationId);
     const dest = Number(fields.destinationLocationId);
     if (!fields.name.trim()) {
-      setErr("Nhập tên tour.");
+      nextFieldErrors.name = "Tên tour không được bỏ trống.";
+    }
+    if (!dep) {
+      nextFieldErrors.departureLocationId = "Vui lòng chọn điểm khởi hành.";
+    }
+    if (!dest) {
+      nextFieldErrors.destinationLocationId = "Vui lòng chọn điểm đến.";
+    }
+    if (fields.durationDays.trim()) {
+      const dur = Number(fields.durationDays);
+      if (!Number.isFinite(dur) || Math.floor(dur) !== dur || dur < 1) {
+        nextFieldErrors.durationDays = "Số ngày phải là số nguyên >= 1.";
+      }
+    }
+    if (fields.basePrice.trim()) {
+      const bp = Number(fields.basePrice);
+      if (!Number.isFinite(bp) || bp < 0) {
+        nextFieldErrors.basePrice = "Giá cơ bản không được âm.";
+      }
+    }
+    if (fields.maxPeople.trim()) {
+      const mp = Number(fields.maxPeople);
+      if (!Number.isFinite(mp) || Math.floor(mp) !== mp || mp < 1) {
+        nextFieldErrors.maxPeople = "Số khách tối đa phải là số nguyên >= 1.";
+      }
+    }
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setErr(Object.values(nextFieldErrors)[0]);
       return;
     }
-    if (!dep || !dest) {
-      setErr("Chọn đủ điểm khởi hành và điểm đến.");
-      return;
-    }
+    setFieldErrors({});
 
     const schedulesToCreate: CreateTourScheduleInput[] = [];
     const todayStart = new Date();
@@ -495,6 +545,11 @@ export function TourForm({
       }
       if (end.getTime() < start.getTime()) {
         setErr("Lịch khởi hành: ngày kết thúc phải sau hoặc bằng ngày bắt đầu.");
+        return;
+      }
+      const durErr = validateScheduleDuration(start, end, fields.durationDays);
+      if (durErr) {
+        setErr(durErr);
         return;
       }
 
@@ -709,6 +764,11 @@ export function TourForm({
     }
     if (end.getTime() < start.getTime()) {
       setErr("Lịch khởi hành: ngày kết thúc phải sau hoặc bằng ngày bắt đầu.");
+      return;
+    }
+    const durErr = validateScheduleDuration(start, end, fields.durationDays);
+    if (durErr) {
+      setErr(durErr);
       return;
     }
 
@@ -1056,6 +1116,15 @@ export function TourForm({
         setErr("Lịch khởi hành: ngày không hợp lệ.");
         return;
       }
+      if (end.getTime() < start.getTime()) {
+        setErr("Lịch khởi hành: ngày kết thúc phải sau hoặc bằng ngày bắt đầu.");
+        return;
+      }
+      const durErr = validateScheduleDuration(start, end, fields.durationDays);
+      if (durErr) {
+        setErr(durErr);
+        return;
+      }
 
       const a = parseOptionalNumberInt(d.availableSeats);
       if (!a.ok) {
@@ -1155,7 +1224,7 @@ export function TourForm({
     locations.length === 0;
 
   return (
-    <form className="mx-auto max-w-3xl space-y-6" onSubmit={onSubmit}>
+    <form noValidate className="mx-auto max-w-3xl space-y-6" onSubmit={onSubmit}>
       <Link
         href="/tours"
         className="inline-flex items-center gap-2 text-sm text-slate-600 hover:text-sky-600"
@@ -1182,11 +1251,17 @@ export function TourForm({
             Tên tour *
           </label>
           <input
-            required
             value={fields.name}
             onChange={(e) => set("name", e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-slate-900"
+            className={`w-full rounded-lg border bg-white px-3 py-2.5 text-slate-900 ${
+              fieldErrors.name ? "border-red-400" : "border-slate-200"
+            }`}
           />
+          {fieldErrors.name ? (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              {fieldErrors.name}
+            </p>
+          ) : null}
         </div>
         <div className="sm:col-span-2 grid gap-4 sm:grid-cols-2">
           <AdminLocationPicker
@@ -1230,8 +1305,15 @@ export function TourForm({
             min={1}
             value={fields.durationDays}
             onChange={(e) => set("durationDays", e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-slate-900"
+            className={`w-full rounded-lg border bg-white px-3 py-2.5 text-slate-900 ${
+              fieldErrors.durationDays ? "border-red-400" : "border-slate-200"
+            }`}
           />
+          {fieldErrors.durationDays ? (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              {fieldErrors.durationDays}
+            </p>
+          ) : null}
         </div>
         <div>
           <label className="mb-1.5 block text-sm text-slate-600">
@@ -1242,8 +1324,15 @@ export function TourForm({
             min={0}
             value={fields.basePrice}
             onChange={(e) => set("basePrice", e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-slate-900"
+            className={`w-full rounded-lg border bg-white px-3 py-2.5 text-slate-900 ${
+              fieldErrors.basePrice ? "border-red-400" : "border-slate-200"
+            }`}
           />
+          {fieldErrors.basePrice ? (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              {fieldErrors.basePrice}
+            </p>
+          ) : null}
           {fields.basePrice && Number(fields.basePrice) > 0 ? (
             <p className="mt-1 text-xs text-slate-500">
               Trẻ em (5–11t):{" "}
@@ -1284,8 +1373,15 @@ export function TourForm({
             min={1}
             value={fields.maxPeople}
             onChange={(e) => set("maxPeople", e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-slate-900"
+            className={`w-full rounded-lg border bg-white px-3 py-2.5 text-slate-900 ${
+              fieldErrors.maxPeople ? "border-red-400" : "border-slate-200"
+            }`}
           />
+          {fieldErrors.maxPeople ? (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              {fieldErrors.maxPeople}
+            </p>
+          ) : null}
         </div>
         <div>
           <label className="mb-1.5 block text-sm text-slate-600">
@@ -2929,6 +3025,12 @@ export function TourForm({
             </div>
           </div>
         </div>
+      ) : null}
+
+      {err ? (
+        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          {err}
+        </p>
       ) : null}
 
       <div className="flex flex-wrap gap-3">

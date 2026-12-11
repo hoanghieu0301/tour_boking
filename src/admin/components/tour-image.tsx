@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { resolvePublicImageUrl } from "@/lib/media-url";
 
@@ -24,6 +24,10 @@ export function TourImage({
 }: Props) {
   const [broken, setBroken] = useState(false);
   const resolved = resolvePublicImageUrl(url);
+
+  useEffect(() => {
+    setBroken(false);
+  }, [resolved]);
 
   if (variant === "thumb") {
     if (!resolved || broken) {

@@ -80,6 +80,7 @@ function AdminToursPageInner() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const [err, setErr] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
@@ -192,12 +193,14 @@ function AdminToursPageInner() {
     }
     setDeletingId(id);
     setErr(null);
+    setNotice(null);
     const res = await deleteTour(id);
     setDeletingId(null);
     if (!res.ok) {
       setErr(errorMessage(res.body, res.status));
       return;
     }
+    setNotice(`Đã xóa tour "${name}".`);
     await loadTours();
   }
 
@@ -206,12 +209,18 @@ function AdminToursPageInner() {
     const next = !currentlyShown;
     setTogglingId(row.id);
     setErr(null);
+    setNotice(null);
     const res = await updateTour(row.id, { isActive: next });
     setTogglingId(null);
     if (!res.ok) {
       setErr(errorMessage(res.body, res.status));
       return;
     }
+    setNotice(
+      next
+        ? `Đã bật hiển thị tour "${row.name}".`
+        : `Đã tắt hiển thị tour "${row.name}".`,
+    );
     await loadTours();
   }
 
@@ -288,6 +297,19 @@ function AdminToursPageInner() {
         {err ? (
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             {err}
+          </div>
+        ) : null}
+
+        {notice ? (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+            <span>{notice}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className="text-xs font-semibold text-emerald-700 hover:underline"
+            >
+              Đóng
+            </button>
           </div>
         ) : null}
 
