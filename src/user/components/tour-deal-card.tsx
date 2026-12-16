@@ -55,22 +55,31 @@ export function TourDealCard({ tour, variant = "deal" }: Props) {
   const id = String(tour.id);
   const dep = tour.departureLocation?.name ?? "—";
   const schedules = tour.schedules ?? [];
+  const nowMs = Date.now();
   const todayMs = new Date().setHours(0, 0, 0, 0);
-  const first =
-    schedules.find((s) => {
+  const upcomingSchedules = schedules
+    .filter((s) => {
       if (!s.startDate) return false;
       const t = new Date(s.startDate).getTime();
       return !Number.isNaN(t) && t >= todayMs;
-    }) ?? schedules[0];
+    })
+    .sort(
+      (a, b) =>
+        new Date(a.startDate ?? 0).getTime() - new Date(b.startDate ?? 0).getTime(),
+    );
+  const first =
+    upcomingSchedules.find(
+      (s) => s.remainingSeats == null || s.remainingSeats > 0,
+    ) ?? upcomingSchedules[0];
   const startIso = first?.startDate ?? null;
   const remainingSeats =
-    first?.remainingSeats ?? tour.maxPeople ?? null;
+    first != null ? (first.remainingSeats ?? tour.maxPeople ?? null) : null;
 
   const deadlineMs = showPromo
     ? (() => {
         if (!startIso) return null;
         const t = new Date(startIso).getTime();
-        if (Number.isNaN(t)) return null;
+        if (Number.isNaN(t) || t <= nowMs) return null;
         return t;
       })()
     : null;
@@ -101,7 +110,7 @@ export function TourDealCard({ tour, variant = "deal" }: Props) {
             className="!bg-white/95 !text-stone-600 shadow-sm ring-1 ring-black/10 hover:!bg-white"
           />
         </div>
-        {showPromo ? (
+        {showPromo && deadlineMs != null ? (
           <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between gap-2 border-t border-stone-100 bg-white/95 px-2.5 py-1.5 text-[11px] backdrop-blur-sm sm:text-xs">
             <span className="flex items-center gap-1 font-semibold text-sky-700">
               <Clock className="h-3.5 w-3.5 shrink-0" />

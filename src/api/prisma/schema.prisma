@@ -267,11 +267,11 @@ model Tour {
   description String? @db.Text
 
   durationDays Int?
-  basePrice Decimal?
+  basePrice Float?
   /// Giá trẻ em (5–11 tuổi). Null = tự tính 50% giá người lớn
-  childPrice Decimal? @db.Decimal(12, 2)
+  childPrice Float?
   /// Giá em bé (<2 tuổi). Null = 0đ (miễn phí)
-  infantPrice Decimal? @db.Decimal(12, 2)
+  infantPrice Float?
   maxPeople Int?
 
   thumbnailUrl String?
@@ -298,7 +298,7 @@ model Tour {
   cancellationPolicy String? @db.Text
 
   /// Phụ thu phòng đơn (VND / suất — mỗi suất áp cho một phòng đơn trong suốt tour)
-  singleRoomSupplement Decimal? @db.Decimal(12, 2)
+  singleRoomSupplement Float?
 
   /// RELATIONS
   departureLocation   Location @relation("TourDeparture", fields: [departureLocationId], references: [id])
@@ -352,7 +352,7 @@ model TourSchedule {
   availableSeats Int?
   bookedSeats Int?
 
-  priceOverride Decimal?
+  priceOverride Float?
   status String?
 
   tour Tour @relation(fields: [tourId], references: [id])
@@ -493,11 +493,11 @@ model PromoCode {
   code String @unique @db.VarChar(64)
 
   /// Giảm cố định (VND) — dùng nếu set; ưu tiên hơn %
-  fixedOff Decimal? @db.Decimal(12, 2)
+  fixedOff Float?
   /// Giảm % trên subtotal trước giảm (0–100)
-  percentOff Decimal? @db.Decimal(5, 2)
+  percentOff Float?
   /// Trần tiền giảm khi dùng %
-  maxDiscountAmount Decimal? @db.Decimal(12, 2)
+  maxDiscountAmount Float?
 
   isActive Boolean @default(true)
 
@@ -524,7 +524,7 @@ model Booking {
 
   numberOfPeople Int
   bookingDateUtc DateTime? @default(now())
-  totalAmount Decimal?
+  totalAmount Float?
 
   /// Thông tin liên lạc (người đặt)
   contactFullName String?
@@ -538,12 +538,12 @@ model Booking {
   /// Mã giảm giá đã áp dụng (snapshot, uppercase)
   discountCode String? @db.VarChar(64)
   /// Số tiền giảm (VND)
-  discountAmount Decimal? @db.Decimal(12, 2)
+  discountAmount Float?
 
   /// Số suất phụ thu phòng đơn đã chọn
   singleRoomCount Int @default(0)
   /// Tổng tiền phụ thu phòng đơn tại thời điểm đặt (VND)
-  singleRoomSupplementAmount Decimal? @db.Decimal(12, 2)
+  singleRoomSupplementAmount Float?
 
   status BookingStatus @default(PENDING)
   /// TTL cho trạng thái chờ thanh toán/xử lý
@@ -608,7 +608,7 @@ model Payment {
   paymentMethod String?
   transactionCode String?
 
-  amount Decimal?
+  amount Float?
 
   status PaymentStatus @default(PENDING)
   paidAtUtc DateTime?

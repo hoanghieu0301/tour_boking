@@ -161,15 +161,15 @@ export class AdminVoucherService {
 
     const fixedOff =
       dto.fixedOff != null && Number(dto.fixedOff) > 0
-        ? new Prisma.Decimal(Number(dto.fixedOff))
+        ? Number(dto.fixedOff)
         : null
     const percentOff =
       dto.percentOff != null && Number(dto.percentOff) > 0
-        ? new Prisma.Decimal(Number(dto.percentOff))
+        ? Number(dto.percentOff)
         : null
     const maxDiscountAmount =
       dto.maxDiscountAmount != null && Number(dto.maxDiscountAmount) > 0
-        ? new Prisma.Decimal(Number(dto.maxDiscountAmount))
+        ? Number(dto.maxDiscountAmount)
         : null
 
     if (!fixedOff && !percentOff) {
@@ -256,21 +256,21 @@ export class AdminVoucherService {
     if (dto.fixedOff !== undefined) {
       data.fixedOff =
         dto.fixedOff != null && Number(dto.fixedOff) > 0
-          ? new Prisma.Decimal(Number(dto.fixedOff))
+          ? Number(dto.fixedOff)
           : null
     }
 
     if (dto.percentOff !== undefined) {
       data.percentOff =
         dto.percentOff != null && Number(dto.percentOff) > 0
-          ? new Prisma.Decimal(Number(dto.percentOff))
+          ? Number(dto.percentOff)
           : null
     }
 
     if (dto.maxDiscountAmount !== undefined) {
       data.maxDiscountAmount =
         dto.maxDiscountAmount != null && Number(dto.maxDiscountAmount) > 0
-          ? new Prisma.Decimal(Number(dto.maxDiscountAmount))
+          ? Number(dto.maxDiscountAmount)
           : null
     }
 

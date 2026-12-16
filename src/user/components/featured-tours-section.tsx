@@ -20,6 +20,16 @@ export function FeaturedToursSection({
 }: Props) {
   const scrollerRef = useRef<HTMLDivElement>(null);
 
+  const todayMs = new Date().setHours(0, 0, 0, 0);
+  const activeTours = tours.filter((t) =>
+    (t.schedules ?? []).some((s) => {
+      if (!s.startDate) return false;
+      const start = new Date(s.startDate).getTime();
+      if (Number.isNaN(start) || start < todayMs) return false;
+      return s.remainingSeats == null || s.remainingSeats > 0;
+    }),
+  );
+
   const scrollBy = useCallback((dir: -1 | 1) => {
     const el = scrollerRef.current;
     if (!el) return;
@@ -71,14 +81,14 @@ export function FeaturedToursSection({
 
         {loadError ? (
           <div className="mt-8">{loadError}</div>
-        ) : tours.length === 0 ? (
+        ) : activeTours.length === 0 ? (
           <p className="mt-8 text-center text-sm text-stone-600">{emptyMessage}</p>
         ) : (
           <div
             ref={scrollerRef}
             className="featured-tours-scroll mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] sm:gap-5 [&::-webkit-scrollbar]:hidden"
           >
-            {tours.map((t) => (
+            {activeTours.map((t) => (
               <div
                 key={t.id}
                 className="tours-stagger-item w-[min(88vw,300px)] shrink-0 snap-start scroll-ml-4 first:scroll-ml-0 sm:w-[300px] sm:scroll-ml-0"
