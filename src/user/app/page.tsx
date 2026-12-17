@@ -20,7 +20,7 @@ export default async function HomePage() {
   );
 
   const featured = res.ok
-    ? unwrapTourListResponse(res.data).tours.slice(0, 6)
+    ? unwrapTourListResponse(res.data).tours
     : [];
   const loadError = !res.ok;
 

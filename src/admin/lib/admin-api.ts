@@ -333,9 +333,14 @@ export function updateTour(id: number, body: UpdateTourInput) {
   return apiPut<TourDetail>(`/tours/${id}`, body);
 }
 
-/** DELETE /tours/:id — cần JWT ADMIN. */
+/** DELETE /tours/:id — cần JWT ADMIN/STAFF (xóa tour chưa có booking). */
 export function deleteTour(id: number) {
   return apiDelete<DeleteTourResponse>(`/tours/${id}`);
+}
+
+/** DELETE /tours/:id/hard — cần JWT ADMIN (xóa cứng vĩnh viễn kể cả tour lỗi/có booking). */
+export function hardDeleteTour(id: number) {
+  return apiDelete<DeleteTourResponse>(`/tours/${id}/hard`);
 }
 
 /** GET /users — ADMIN; có `page`/`pageSize` → phân trang. */

@@ -7,7 +7,7 @@ import {
   unwrapTourListResponse,
 } from "@/lib/server-api";
 import { parseTourListQuery } from "@/lib/tour-query";
-import { errorMessage } from "@/lib/format";
+import { errorMessage, hasUpcomingAvailableSchedule } from "@/lib/format";
 import { MotionInView } from "@/components/motion-in-view";
 import { TourDealCard } from "@/components/tour-deal-card";
 import { ToursBackButton } from "@/components/tours-back-button";
@@ -64,6 +64,9 @@ export default async function ToursSearchPage({ searchParams }: Props) {
   const listError = !toursRes.ok ? errorMessage(toursRes.body) : null;
 
   if (featuredOnly) {
+    const activeFeatured = tours.filter((t) =>
+      hasUpcomingAvailableSchedule(t.schedules),
+    );
     return (
       <div
         className="min-h-[calc(100svh-4rem)] border-b border-sky-200/60"
@@ -80,7 +83,7 @@ export default async function ToursSearchPage({ searchParams }: Props) {
                 {listError}
               </div>
             </MotionInView>
-          ) : tours.length === 0 ? (
+          ) : activeFeatured.length === 0 ? (
             <MotionInView className="mt-8" delayMs={40}>
               <p className="text-center text-stone-600">Chưa có tour nổi bật.</p>
             </MotionInView>
@@ -89,7 +92,7 @@ export default async function ToursSearchPage({ searchParams }: Props) {
               className="tours-reveal-wrap mt-6 grid grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
               delayMs={30}
             >
-              {tours.map((t) => (
+              {activeFeatured.map((t) => (
                 <div key={t.id} className="tours-stagger-item w-full max-w-[320px] sm:max-w-none">
                   <TourDealCard tour={t} />
                 </div>

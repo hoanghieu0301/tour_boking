@@ -3,6 +3,7 @@
 import { useCallback, useRef, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { TourListItem } from "@/lib/api-types";
+import { hasUpcomingAvailableSchedule } from "@/lib/format";
 import Link from "next/link";
 import { TourDealCard } from "./tour-deal-card";
 import { MotionInView } from "./motion-in-view";
@@ -20,15 +21,9 @@ export function FeaturedToursSection({
 }: Props) {
   const scrollerRef = useRef<HTMLDivElement>(null);
 
-  const todayMs = new Date().setHours(0, 0, 0, 0);
-  const activeTours = tours.filter((t) =>
-    (t.schedules ?? []).some((s) => {
-      if (!s.startDate) return false;
-      const start = new Date(s.startDate).getTime();
-      if (Number.isNaN(start) || start < todayMs) return false;
-      return s.remainingSeats == null || s.remainingSeats > 0;
-    }),
-  );
+  const activeTours = tours
+    .filter((t) => hasUpcomingAvailableSchedule(t.schedules))
+    .slice(0, 12);
 
   const scrollBy = useCallback((dir: -1 | 1) => {
     const el = scrollerRef.current;

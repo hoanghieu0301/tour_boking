@@ -225,7 +225,6 @@ export class TourService {
       schedules: {
         where: { status: { not: 'CANCELLED' as const } },
         orderBy: { startDate: 'asc' as const },
-        take: 5,
       },
       tags: {
         select: {
@@ -339,15 +338,24 @@ export class TourService {
           name: m.tag.name,
           description: m.tag.description,
         })) ?? undefined,
-      schedules: t.schedules.map((s) => ({
-        id: s.id,
-        startDate: iso(s.startDate),
-        priceOverride: num(s.priceOverride),
-        remainingSeats:
-          s.availableSeats != null && s.bookedSeats != null
-            ? s.availableSeats - s.bookedSeats
-            : null,
-      })),
+      schedules: (() => {
+        const vnOffsetMs = 7 * 60 * 60 * 1000
+        const vnNow = new Date(Date.now() + vnOffsetMs)
+        const vnTodayStartMs =
+          Date.UTC(vnNow.getUTCFullYear(), vnNow.getUTCMonth(), vnNow.getUTCDate()) -
+          vnOffsetMs
+        const upcoming = t.schedules.filter((s) => s.startDate.getTime() >= vnTodayStartMs)
+        const picked = upcoming.length > 0 ? upcoming.slice(0, 5) : t.schedules.slice(-5)
+        return picked.map((s) => ({
+          id: s.id,
+          startDate: iso(s.startDate),
+          priceOverride: num(s.priceOverride),
+          remainingSeats:
+            s.availableSeats != null && s.bookedSeats != null
+              ? s.availableSeats - s.bookedSeats
+              : null,
+        }))
+      })(),
     }
   }
 
@@ -665,11 +673,77 @@ export class TourService {
     return this.getTourById(id, { allowInactive: true })
   }
 
-  async deleteTour(id: number) {
+  private async removeTourWithDependencies(
+    id: number,
+    includeBookings: boolean,
+  ): Promise<{ message: string }> {
     const existing = await this.prisma.tour.findUnique({ where: { id } })
     if (!existing) throw new NotFoundException('Tour not found')
-    await this.prisma.tour.delete({ where: { id } })
-    return { message: 'Tour deleted' }
+
+    await this.prisma.$transaction(async (tx) => {
+      const schedules = await tx.tourSchedule.findMany({
+        where: { tourId: id },
+        select: { id: true },
+      })
+      const scheduleIds = schedules.map((s) => s.id)
+
+      if (scheduleIds.length > 0) {
+        const bookings = await tx.booking.findMany({
+          where: { tourScheduleId: { in: scheduleIds } },
+          select: { id: true },
+        })
+        const bookingIds = bookings.map((b) => b.id)
+
+        if (bookingIds.length > 0) {
+          if (!includeBookings) {
+            throw new BadRequestException(
+              `Tour đang có ${bookingIds.length} đơn đặt liên quan. Hãy dùng nút "Xóa cứng" để xóa vĩnh viễn tour và toàn bộ dữ liệu liên quan.`,
+            )
+          }
+          await tx.payment.deleteMany({ where: { bookingId: { in: bookingIds } } })
+          await tx.bookingPassenger.deleteMany({ where: { bookingId: { in: bookingIds } } })
+          await tx.bookingStatusHistory.deleteMany({ where: { bookingId: { in: bookingIds } } })
+          await tx.booking.deleteMany({ where: { id: { in: bookingIds } } })
+        }
+      }
+
+      const itineraries = await tx.tourItinerary.findMany({
+        where: { tourId: id },
+        select: { id: true },
+      })
+      const itineraryIds = itineraries.map((it) => it.id)
+      if (itineraryIds.length > 0) {
+        await tx.tourAccommodation.deleteMany({ where: { itineraryId: { in: itineraryIds } } })
+        await tx.tourMeal.deleteMany({ where: { itineraryId: { in: itineraryIds } } })
+        await tx.tourItinerary.deleteMany({ where: { id: { in: itineraryIds } } })
+      }
+
+      await tx.tourSchedule.deleteMany({ where: { tourId: id } })
+      await tx.tourTransport.deleteMany({ where: { tourId: id } })
+      await tx.tourImage.deleteMany({ where: { tourId: id } })
+      await tx.tourVideo.deleteMany({ where: { tourId: id } })
+      await tx.tourTagMapping.deleteMany({ where: { tourId: id } })
+      await tx.review.deleteMany({ where: { tourId: id } })
+      await tx.wishlist.deleteMany({ where: { tourId: id } })
+      await tx.userBehavior.deleteMany({ where: { tourId: id } })
+      await tx.tourEmbedding.deleteMany({ where: { tourId: id } })
+      await tx.promoCode.updateMany({
+        where: { tourId: id },
+        data: { tourId: null },
+      })
+
+      await tx.tour.delete({ where: { id } })
+    })
+
+    return { message: includeBookings ? 'Tour hard deleted' : 'Tour deleted' }
+  }
+
+  async deleteTour(id: number) {
+    return this.removeTourWithDependencies(id, false)
+  }
+
+  async hardDeleteTour(id: number) {
+    return this.removeTourWithDependencies(id, true)
   }
 
   async setTourTags(tourId: number, tagIds: number[]) {

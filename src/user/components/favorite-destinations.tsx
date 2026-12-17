@@ -192,17 +192,24 @@ export function FavoriteDestinations() {
 
   const provincesWithImage = useMemo(() => {
     // Sắp theo đúng thứ tự thumbnail để layout masonry (first/normal/wide/tall/special)
-    // rơi vào vị trí giống layout mẫu.
+    // rơi vào vị trí giống layout mẫu; hỗ trợ bỏ tiền tố "Tỉnh" / "Thành phố" / "TP." nếu DB có lưu.
     const provinceByKey = new Map<string, Province>();
     provinces.forEach((p) => {
       const key = normalizeProvinceKey(String(p.name ?? ""));
-      if (key) provinceByKey.set(key, p);
+      if (!key) return;
+      if (!provinceByKey.has(key)) provinceByKey.set(key, p);
+      const stripped = key.replace(/^(tinh|thanhpho|tp)/, "");
+      if (stripped && !provinceByKey.has(stripped)) {
+        provinceByKey.set(stripped, p);
+      }
     });
 
     return REGION_THUMBNAILS[activeTabKey]
       .map((filename) => {
         const key = provinceKeyFromThumbnailFilename(filename);
-        const province = provinceByKey.get(key);
+        const province =
+          provinceByKey.get(key) ??
+          provinceByKey.get(key.replace(/^(tinh|thanhpho|tp)/, ""));
         if (!province) return null;
         return { province, filename };
       })

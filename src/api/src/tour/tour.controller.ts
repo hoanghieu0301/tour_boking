@@ -1,4 +1,4 @@
-﻿import { Controller, UseGuards } from '@nestjs/common'
+import { Controller, UseGuards } from '@nestjs/common'
 import { TsRestHandler } from '@ts-rest/nest'
 import { tourContract } from '../../../shared/contracts/tour.contract'
 import { TourService } from './tour.service'
@@ -109,6 +109,16 @@ export class TourController {
     return async ({ params, body }: { params: { id: string }; body: any }) => {
       const result = await this.tourService.updateTour(Number(params.id), body)
       return { status: 200, body: result }
+    }
+  }
+
+  @TsRestHandler(tourContract.hardDeleteTour)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  hardDeleteTour() {
+    return async ({ params }: { params: { id: string } }) => {
+      const result = await this.tourService.hardDeleteTour(Number(params.id))
+      return { status: 200, body: { message: result.message } }
     }
   }
 

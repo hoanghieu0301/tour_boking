@@ -8,7 +8,7 @@ import {
   Users,
 } from "lucide-react";
 import type { TourListItem } from "@/lib/api-types";
-import { formatVnd } from "@/lib/format";
+import { formatVnd, getVietnamTodayStartMs } from "@/lib/format";
 import { WishlistButton } from "./wishlist-button";
 import { DealCountdown } from "./deal-countdown";
 import { TourCardImage } from "./tour-card-image";
@@ -55,8 +55,7 @@ export function TourDealCard({ tour, variant = "deal" }: Props) {
   const id = String(tour.id);
   const dep = tour.departureLocation?.name ?? "—";
   const schedules = tour.schedules ?? [];
-  const nowMs = Date.now();
-  const todayMs = new Date().setHours(0, 0, 0, 0);
+  const todayMs = getVietnamTodayStartMs();
   const upcomingSchedules = schedules
     .filter((s) => {
       if (!s.startDate) return false;
@@ -79,7 +78,7 @@ export function TourDealCard({ tour, variant = "deal" }: Props) {
     ? (() => {
         if (!startIso) return null;
         const t = new Date(startIso).getTime();
-        if (Number.isNaN(t) || t <= nowMs) return null;
+        if (Number.isNaN(t) || t < todayMs) return null;
         return t;
       })()
     : null;
