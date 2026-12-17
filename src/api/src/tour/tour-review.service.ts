@@ -20,7 +20,7 @@ export class TourReviewService {
     if (!tour) throw new NotFoundException('Tour not found')
 
     const rows = await this.prisma.review.findMany({
-      where: { tourId },
+      where: { tourId, isVisible: true },
       include: {
         user: {
           select: {
@@ -68,6 +68,27 @@ export class TourReviewService {
     }
   }
 
+  private async recalculateTourRatings(
+    tx: Pick<PrismaService, 'review' | 'tour'>,
+    tourId: number,
+  ) {
+    const agg = await tx.review.aggregate({
+      where: { tourId, isVisible: true },
+      _avg: { rating: true },
+      _count: { _all: true },
+    })
+
+    const ratingAvg =
+      agg._avg.rating != null ? Number(agg._avg.rating.toFixed(1)) : null
+    const totalReviews = agg._count._all || null
+
+    return tx.tour.update({
+      where: { id: tourId },
+      data: { ratingAvg, totalReviews },
+      select: { ratingAvg: true, totalReviews: true },
+    })
+  }
+
   async deleteReview(userId: number, tourId: number) {
     const tourExists = await this.prisma.tour.findUnique({
       where: { id: tourId },
@@ -85,20 +106,7 @@ export class TourReviewService {
         where: { userId_tourId: { userId, tourId } },
       })
 
-      const agg = await tx.review.aggregate({
-        where: { tourId },
-        _avg: { rating: true },
-        _count: { _all: true },
-      })
-
-      const ratingAvg = agg._avg.rating ?? null
-      const totalReviews = agg._count._all || null
-
-      return tx.tour.update({
-        where: { id: tourId },
-        data: { ratingAvg, totalReviews },
-        select: { ratingAvg: true, totalReviews: true },
-      })
+      return this.recalculateTourRatings(tx, tourId)
     })
 
     return {
@@ -147,22 +155,10 @@ export class TourReviewService {
         },
       })
 
-      const agg = await tx.review.aggregate({
-        where: { tourId: input.tourId },
-        _avg: { rating: true },
-        _count: { _all: true },
-      })
-
-      const ratingAvg = agg._avg.rating ?? null
-      const totalReviews = agg._count._all ? agg._count._all : null
-
-      await tx.tour.update({
-        where: { id: input.tourId },
-        data: {
-          ratingAvg,
-          totalReviews,
-        },
-      })
+      const { ratingAvg, totalReviews } = await this.recalculateTourRatings(
+        tx,
+        input.tourId,
+      )
 
       return {
         review: {

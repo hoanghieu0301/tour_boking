@@ -638,6 +638,7 @@ export function fetchAdminReviews(query?: {
   pageSize?: number;
   tourId?: number;
   rating?: number;
+  isVisible?: string;
   search?: string;
 }) {
   const sp = new URLSearchParams();
@@ -645,9 +646,17 @@ export function fetchAdminReviews(query?: {
   if (query?.pageSize) sp.set("pageSize", String(query.pageSize));
   if (query?.tourId) sp.set("tourId", String(query.tourId));
   if (query?.rating) sp.set("rating", String(query.rating));
+  if (query?.isVisible) sp.set("isVisible", query.isVisible);
   if (query?.search?.trim()) sp.set("search", query.search.trim());
   const qs = sp.toString();
   return apiGet<AdminReviewListResponse>(`/admin/reviews${qs ? `?${qs}` : ""}`);
+}
+
+export function toggleAdminReview(reviewId: number) {
+  return apiPatch<{ message: string; isVisible: boolean }>(
+    `/admin/reviews/${reviewId}/toggle`,
+    {},
+  );
 }
 
 export function deleteAdminReview(reviewId: number) {

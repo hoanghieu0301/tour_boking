@@ -11,6 +11,7 @@ export class AdminReviewService {
     pageSize?: number
     tourId?: number
     rating?: number
+    isVisible?: string
     search?: string
   }) {
     const page = Math.max(1, Number(query.page) || 1)
@@ -25,6 +26,12 @@ export class AdminReviewService {
 
     if (query.rating) {
       where.rating = Number(query.rating)
+    }
+
+    if (query.isVisible === 'true') {
+      where.isVisible = true
+    } else if (query.isVisible === 'false') {
+      where.isVisible = false
     }
 
     if (query.search?.trim()) {
@@ -74,6 +81,7 @@ export class AdminReviewService {
         id: r.id,
         rating: r.rating,
         comment: r.comment ?? null,
+        isVisible: r.isVisible,
         createdAtUtc: r.createdAtUtc ? r.createdAtUtc.toISOString() : null,
         user: {
           id: r.user.id,
@@ -87,6 +95,53 @@ export class AdminReviewService {
           slug: r.tour.slug,
         },
       })),
+    }
+  }
+
+  private async recalculateTourRatings(
+    tx: Pick<PrismaService, 'review' | 'tour'>,
+    tourId: number,
+  ) {
+    const agg = await tx.review.aggregate({
+      where: { tourId, isVisible: true },
+      _avg: { rating: true },
+      _count: { _all: true },
+    })
+
+    const ratingAvg =
+      agg._avg.rating != null ? Number(agg._avg.rating.toFixed(1)) : null
+    const totalReviews = agg._count._all ? agg._count._all : null
+
+    await tx.tour.update({
+      where: { id: tourId },
+      data: { ratingAvg, totalReviews },
+    })
+  }
+
+  async toggleVisibility(reviewId: number) {
+    const existing = await this.prisma.review.findUnique({
+      where: { id: reviewId },
+      select: { id: true, tourId: true, isVisible: true },
+    })
+
+    if (!existing) {
+      throw new NotFoundException('Đánh giá không tồn tại')
+    }
+
+    const nextVisible = !existing.isVisible
+    await this.prisma.$transaction(async (tx) => {
+      await tx.review.update({
+        where: { id: reviewId },
+        data: { isVisible: nextVisible },
+      })
+      await this.recalculateTourRatings(tx, existing.tourId)
+    })
+
+    return {
+      message: nextVisible
+        ? `Đã hiển thị lại đánh giá #${reviewId}`
+        : `Đã ẩn đánh giá #${reviewId} khỏi trang khách hàng`,
+      isVisible: nextVisible,
     }
   }
 
@@ -105,19 +160,7 @@ export class AdminReviewService {
         where: { id: reviewId },
       })
 
-      const agg = await tx.review.aggregate({
-        where: { tourId: review.tourId },
-        _avg: { rating: true },
-        _count: { _all: true },
-      })
-
-      const ratingAvg = agg._avg.rating ?? null
-      const totalReviews = agg._count._all ? agg._count._all : null
-
-      await tx.tour.update({
-        where: { id: review.tourId },
-        data: { ratingAvg, totalReviews },
-      })
+      await this.recalculateTourRatings(tx, review.tourId)
     })
 
     return { message: 'Đã xóa đánh giá thành công' }

@@ -630,6 +630,7 @@ model Review {
 
   rating Int
   comment String?
+  isVisible Boolean @default(true)
 
   createdAtUtc DateTime? @default(now())
 

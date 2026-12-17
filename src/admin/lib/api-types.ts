@@ -516,6 +516,7 @@ export type AdminReviewRow = {
   id: number;
   rating: number;
   comment: string | null;
+  isVisible: boolean;
   createdAtUtc: string | null;
   user: {
     id: number;

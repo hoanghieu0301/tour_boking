@@ -1,9 +1,10 @@
-﻿import {
+import {
   Controller,
   Delete,
   Get,
   Param,
   ParseIntPipe,
+  Patch,
   Query,
   UseGuards,
 } from '@nestjs/common'
@@ -24,6 +25,7 @@ export class AdminReviewController {
     @Query('pageSize') pageSize?: string,
     @Query('tourId') tourId?: string,
     @Query('rating') rating?: string,
+    @Query('isVisible') isVisible?: string,
     @Query('search') search?: string,
   ) {
     return this.reviewService.listReviews({
@@ -31,8 +33,14 @@ export class AdminReviewController {
       pageSize: pageSize ? Number(pageSize) : undefined,
       tourId: tourId ? Number(tourId) : undefined,
       rating: rating ? Number(rating) : undefined,
+      isVisible,
       search,
     })
+  }
+
+  @Patch(':id/toggle')
+  toggleVisibility(@Param('id', ParseIntPipe) id: number) {
+    return this.reviewService.toggleVisibility(id)
   }
 
   @Delete(':id')
