@@ -790,7 +790,7 @@ export default function TourDetailClient({ tour }: { tour: TourDetail }) {
                         </div>
                         <div className="p-3">
                           <p className="text-xs font-semibold text-stone-900 sm:text-sm">Trẻ em</p>
-                          <p className="text-[11px] text-stone-500 sm:text-xs">Từ 5 đến 11 tuổi</p>
+                          <p className="text-[11px] text-stone-500 sm:text-xs">Từ 2 đến 11 tuổi</p>
                           <p className="mt-1 text-base font-bold text-[#d92d20] sm:text-lg">
                             {tour.childPrice != null
                               ? formatVnd(Number(tour.childPrice))

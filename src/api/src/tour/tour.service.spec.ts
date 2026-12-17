@@ -1,12 +1,16 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common'
 import { TourService } from './tour.service'
 
-describe('TourService deleteTour & hardDeleteTour', () => {
+describe('TourService delete & guard protections', () => {
   function makeMockPrisma(opts?: {
     tourExists?: boolean
     scheduleIds?: number[]
-    bookingIds?: number[]
+    bookingCount?: number
     itineraryIds?: number[]
+    scheduleRow?: { id: number; bookedSeats: number } | null
+    itineraryRow?: { id: number } | null
+    accomCount?: number
+    mealCount?: number
   }) {
     const tx = {
       tourSchedule: {
@@ -14,12 +18,8 @@ describe('TourService deleteTour & hardDeleteTour', () => {
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       booking: {
-        findMany: jest.fn().mockResolvedValue((opts?.bookingIds ?? []).map((id) => ({ id }))),
-        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        count: jest.fn().mockResolvedValue(opts?.bookingCount ?? 0),
       },
-      payment: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      bookingPassenger: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      bookingStatusHistory: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
       tourItinerary: {
         findMany: jest.fn().mockResolvedValue((opts?.itineraryIds ?? []).map((id) => ({ id }))),
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -43,6 +43,29 @@ describe('TourService deleteTour & hardDeleteTour', () => {
           opts?.tourExists === false ? null : { id: 60002, name: 'Test' },
         ),
       },
+      tourSchedule: {
+        findUnique: jest.fn().mockResolvedValue(
+          opts?.scheduleRow === undefined
+            ? { id: 10, bookedSeats: 0 }
+            : opts.scheduleRow,
+        ),
+        delete: jest.fn().mockResolvedValue({ id: 10 }),
+      },
+      tourItinerary: {
+        findUnique: jest.fn().mockResolvedValue(
+          opts?.itineraryRow === undefined ? { id: 20 } : opts.itineraryRow,
+        ),
+        delete: jest.fn().mockResolvedValue({ id: 20 }),
+      },
+      booking: {
+        count: jest.fn().mockResolvedValue(opts?.bookingCount ?? 0),
+      },
+      tourAccommodation: {
+        count: jest.fn().mockResolvedValue(opts?.accomCount ?? 0),
+      },
+      tourMeal: {
+        count: jest.fn().mockResolvedValue(opts?.mealCount ?? 0),
+      },
       $transaction: jest.fn(async (cb: (client: typeof tx) => unknown) => cb(tx)),
     }
     return { prisma, tx }
@@ -51,24 +74,23 @@ describe('TourService deleteTour & hardDeleteTour', () => {
   it('throws NotFoundException when tour does not exist', async () => {
     const { prisma } = makeMockPrisma({ tourExists: false })
     const svc = new TourService(prisma as any, {} as any)
-    await expect(svc.hardDeleteTour(999)).rejects.toThrow(NotFoundException)
+    await expect(svc.deleteTour(999)).rejects.toThrow(NotFoundException)
   })
 
   it('deleteTour blocks with BadRequestException when bookings exist', async () => {
     const { prisma, tx } = makeMockPrisma({
       scheduleIds: [10],
-      bookingIds: [100],
+      bookingCount: 2,
     })
     const svc = new TourService(prisma as any, {} as any)
     await expect(svc.deleteTour(60002)).rejects.toThrow(BadRequestException)
-    expect(tx.booking.deleteMany).not.toHaveBeenCalled()
     expect(tx.tour.delete).not.toHaveBeenCalled()
   })
 
   it('deleteTour cleans dependent records and deletes tour when no bookings exist', async () => {
     const { prisma, tx } = makeMockPrisma({
       scheduleIds: [10],
-      bookingIds: [],
+      bookingCount: 0,
       itineraryIds: [20],
     })
     const svc = new TourService(prisma as any, {} as any)
@@ -80,19 +102,24 @@ describe('TourService deleteTour & hardDeleteTour', () => {
     expect(tx.tour.delete).toHaveBeenCalledWith({ where: { id: 60002 } })
   })
 
-  it('hardDeleteTour deletes bookings, payments, schedules, itineraries, and tour', async () => {
-    const { prisma, tx } = makeMockPrisma({
-      scheduleIds: [10, 11],
-      bookingIds: [100, 101],
-      itineraryIds: [20],
+  it('removeSchedule blocks when bookings reference the schedule', async () => {
+    const { prisma } = makeMockPrisma({
+      scheduleRow: { id: 10, bookedSeats: 3 },
+      bookingCount: 1,
     })
     const svc = new TourService(prisma as any, {} as any)
-    const res = await svc.hardDeleteTour(60002)
-    expect(res).toEqual({ message: 'Tour hard deleted' })
-    expect(tx.payment.deleteMany).toHaveBeenCalled()
-    expect(tx.bookingPassenger.deleteMany).toHaveBeenCalled()
-    expect(tx.bookingStatusHistory.deleteMany).toHaveBeenCalled()
-    expect(tx.booking.deleteMany).toHaveBeenCalled()
-    expect(tx.tour.delete).toHaveBeenCalledWith({ where: { id: 60002 } })
+    await expect(svc.removeSchedule(10)).rejects.toThrow(BadRequestException)
+    expect(prisma.tourSchedule.delete).not.toHaveBeenCalled()
+  })
+
+  it('removeItinerary blocks when accommodations or meals exist', async () => {
+    const { prisma } = makeMockPrisma({
+      itineraryRow: { id: 20 },
+      accomCount: 1,
+      mealCount: 0,
+    })
+    const svc = new TourService(prisma as any, {} as any)
+    await expect(svc.removeItinerary(20)).rejects.toThrow(BadRequestException)
+    expect(prisma.tourItinerary.delete).not.toHaveBeenCalled()
   })
 })

@@ -1335,7 +1335,7 @@ export function TourForm({
           ) : null}
           {fields.basePrice && Number(fields.basePrice) > 0 ? (
             <p className="mt-1 text-xs text-slate-500">
-              Trẻ em (5–11t):{" "}
+              Trẻ em (2–11t):{" "}
               <strong className="text-slate-700">
                 {new Intl.NumberFormat("vi-VN").format(
                   Math.round(Number(fields.basePrice) * 0.5),
@@ -1347,7 +1347,7 @@ export function TourForm({
             </p>
           ) : (
             <p className="mt-1 text-xs text-slate-400">
-              Quy tắc tự động: Trẻ em (5–11t) = 50% giá · Em bé (&lt;2t) = 0đ
+              Quy tắc tự động: Trẻ em (2–11t) = 50% giá · Em bé (&lt;2t) = 0đ
             </p>
           )}
         </div>
@@ -1733,14 +1733,16 @@ export function TourForm({
                         >
                           Sửa
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteSchedule(s.id)}
-                          disabled={mutating}
-                          className="rounded-lg border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50 disabled:opacity-50"
-                        >
-                          Xóa
-                        </button>
+                        {(s.bookedSeats ?? 0) === 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteSchedule(s.id)}
+                            disabled={mutating}
+                            className="rounded-lg border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50 disabled:opacity-50"
+                          >
+                            Xóa
+                          </button>
+                        ) : null}
                       </div>
                     </div>
                   </div>
@@ -1789,14 +1791,17 @@ export function TourForm({
                         >
                           Sửa
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteItinerary(it.id)}
-                          disabled={mutating}
-                          className="rounded-lg border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50 disabled:opacity-50"
-                        >
-                          Xóa
-                        </button>
+                        {(it.accommodations ?? []).length === 0 &&
+                        (it.meals ?? []).length === 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteItinerary(it.id)}
+                            disabled={mutating}
+                            className="rounded-lg border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50 disabled:opacity-50"
+                          >
+                            Xóa
+                          </button>
+                        ) : null}
                       </div>
                     </div>
 
@@ -2062,14 +2067,17 @@ export function TourForm({
               >
                 Hủy
               </button>
-              <button
-                type="button"
-                onClick={() => void handleDeleteSchedule(editingScheduleId)}
-                disabled={mutating}
-                className="rounded-lg border border-red-200 px-4 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
-              >
-                Xóa
-              </button>
+              {(localSchedules.find((x) => x.id === editingScheduleId)
+                ?.bookedSeats ?? 0) === 0 ? (
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteSchedule(editingScheduleId)}
+                  disabled={mutating}
+                  className="rounded-lg border border-red-200 px-4 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
+                >
+                  Xóa
+                </button>
+              ) : null}
             </div>
           </div>
         </div>
@@ -2171,14 +2179,24 @@ export function TourForm({
               >
                 Hủy
               </button>
-              <button
-                type="button"
-                onClick={() => void handleDeleteItinerary(editingItineraryId)}
-                disabled={mutating}
-                className="rounded-lg border border-red-200 px-4 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
-              >
-                Xóa
-              </button>
+              {(() => {
+                const it = localItineraries.find(
+                  (x) => x.id === editingItineraryId,
+                );
+                const hasChildren =
+                  (it?.accommodations ?? []).length > 0 ||
+                  (it?.meals ?? []).length > 0;
+                return !hasChildren ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteItinerary(editingItineraryId)}
+                    disabled={mutating}
+                    className="rounded-lg border border-red-200 px-4 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
+                  >
+                    Xóa
+                  </button>
+                ) : null;
+              })()}
             </div>
           </div>
         </div>

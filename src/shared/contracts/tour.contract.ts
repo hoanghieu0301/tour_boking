@@ -137,15 +137,6 @@ export const tourContract = c.router({
     }),
   },
 
-  hardDeleteTour: {
-    method: 'DELETE',
-    path: '/:id/hard',
-    pathParams: idParams,
-    responses: withExceptionResponse({
-      200: z.object({ message: z.string() }),
-    }),
-  },
-
   deleteTour: {
     method: 'DELETE',
     path: '/:id',

@@ -96,7 +96,7 @@ export const ContactInfoSchema = z.object({
 export const PassengerCountsSchema = z.object({
   /** Người lớn (12+), giá đủ */
   adults: z.number().int().min(0),
-  /** Trẻ em 5–11 tuổi, 1/2 giá */
+  /** Trẻ em 2–11 tuổi (từ 24 tháng đến dưới 12 tuổi), 1/2 giá */
   children: z.number().int().min(0),
   /** Dưới 2 tuổi, miễn phí (vẫn tính chỗ nếu có giới hạn chỗ) */
   infants: z.number().int().min(0),

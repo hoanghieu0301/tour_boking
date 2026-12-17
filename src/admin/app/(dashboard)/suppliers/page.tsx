@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AdminHeader } from "@/components/admin-header";
-import { Pencil, Plus, Trash2, X } from "lucide-react";
+import { Pencil, Plus, X } from "lucide-react";
 import type { Supplier } from "@/lib/api-types";
 import {
-  deleteSupplier,
   fetchSuppliers,
   unwrapSupplierList,
 } from "@/lib/admin-api";
@@ -21,7 +20,6 @@ export default function AdminSuppliersPage() {
   const [pageSize, setPageSize] = useState(9);
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [popup, setPopup] = useState<
     null | { mode: "create" } | { mode: "edit"; supplier: Supplier }
   >(null);
@@ -44,25 +42,6 @@ export default function AdminSuppliersPage() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  async function handleDelete(id: number, name: string) {
-    if (
-      !window.confirm(
-        `Xóa nhà cung cấp "${name}"? Chỉ thực hiện được khi không còn tour gắn đối tác này.`,
-      )
-    ) {
-      return;
-    }
-    setDeletingId(id);
-    setErr(null);
-    const res = await deleteSupplier(id);
-    setDeletingId(null);
-    if (!res.ok) {
-      setErr(errorMessage(res.body, res.status));
-      return;
-    }
-    await load();
-  }
 
   return (
     <>
@@ -136,15 +115,6 @@ export default function AdminSuppliersPage() {
                           aria-label="Sửa"
                         >
                           <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={deletingId === s.id}
-                          onClick={() => handleDelete(s.id, s.name)}
-                          className="inline-flex rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-red-600 disabled:opacity-50"
-                          aria-label="Xóa"
-                        >
-                          <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
                     </td>

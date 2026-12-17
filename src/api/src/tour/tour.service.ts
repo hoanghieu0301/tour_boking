@@ -673,10 +673,7 @@ export class TourService {
     return this.getTourById(id, { allowInactive: true })
   }
 
-  private async removeTourWithDependencies(
-    id: number,
-    includeBookings: boolean,
-  ): Promise<{ message: string }> {
+  async deleteTour(id: number): Promise<{ message: string }> {
     const existing = await this.prisma.tour.findUnique({ where: { id } })
     if (!existing) throw new NotFoundException('Tour not found')
 
@@ -688,22 +685,13 @@ export class TourService {
       const scheduleIds = schedules.map((s) => s.id)
 
       if (scheduleIds.length > 0) {
-        const bookings = await tx.booking.findMany({
+        const bookingCount = await tx.booking.count({
           where: { tourScheduleId: { in: scheduleIds } },
-          select: { id: true },
         })
-        const bookingIds = bookings.map((b) => b.id)
-
-        if (bookingIds.length > 0) {
-          if (!includeBookings) {
-            throw new BadRequestException(
-              `Tour đang có ${bookingIds.length} đơn đặt liên quan. Hãy dùng nút "Xóa cứng" để xóa vĩnh viễn tour và toàn bộ dữ liệu liên quan.`,
-            )
-          }
-          await tx.payment.deleteMany({ where: { bookingId: { in: bookingIds } } })
-          await tx.bookingPassenger.deleteMany({ where: { bookingId: { in: bookingIds } } })
-          await tx.bookingStatusHistory.deleteMany({ where: { bookingId: { in: bookingIds } } })
-          await tx.booking.deleteMany({ where: { id: { in: bookingIds } } })
+        if (bookingCount > 0) {
+          throw new BadRequestException(
+            `Tour đang có ${bookingCount} đơn đặt liên quan, không thể xóa. Hãy tắt hiển thị tour thay thế.`,
+          )
         }
       }
 
@@ -735,15 +723,7 @@ export class TourService {
       await tx.tour.delete({ where: { id } })
     })
 
-    return { message: includeBookings ? 'Tour hard deleted' : 'Tour deleted' }
-  }
-
-  async deleteTour(id: number) {
-    return this.removeTourWithDependencies(id, false)
-  }
-
-  async hardDeleteTour(id: number) {
-    return this.removeTourWithDependencies(id, true)
+    return { message: 'Tour deleted' }
   }
 
   async setTourTags(tourId: number, tagIds: number[]) {
@@ -869,6 +849,14 @@ export class TourService {
       where: { id: scheduleId },
     })
     if (!row) throw new NotFoundException('Schedule not found')
+    const bookingCount = await this.prisma.booking.count({
+      where: { tourScheduleId: scheduleId },
+    })
+    if (bookingCount > 0 || (row.bookedSeats ?? 0) > 0) {
+      throw new BadRequestException(
+        'Lịch khởi hành đang có đơn đặt liên quan, không thể xóa.',
+      )
+    }
     await this.prisma.tourSchedule.delete({ where: { id: scheduleId } })
     return { message: 'Schedule removed' }
   }
@@ -923,6 +911,15 @@ export class TourService {
       where: { id: itineraryId },
     })
     if (!row) throw new NotFoundException('Itinerary not found')
+    const [accomCount, mealCount] = await Promise.all([
+      this.prisma.tourAccommodation.count({ where: { itineraryId } }),
+      this.prisma.tourMeal.count({ where: { itineraryId } }),
+    ])
+    if (accomCount > 0 || mealCount > 0) {
+      throw new BadRequestException(
+        'Ngày lịch trình còn thông tin lưu trú hoặc bữa ăn, hãy gỡ trước khi xóa.',
+      )
+    }
     await this.prisma.tourItinerary.delete({ where: { id: itineraryId } })
     return { message: 'Itinerary removed' }
   }

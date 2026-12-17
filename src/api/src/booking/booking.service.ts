@@ -141,17 +141,17 @@ function assertAgeMatchesCategory(
   const months = monthsOldAt(dobUtc, tourStartUtc)
 
   if (category === 'INFANT') {
-    if (months >= 24) {
+    if (months < 0 || months >= 24) {
       throw new BadRequestException(
-        'Em bé phải dưới 24 tháng tuổi tại ngày khởi hành',
+        'Em bé phải dưới 24 tháng tuổi (< 2 tuổi) tại ngày khởi hành',
       )
     }
     return
   }
   if (category === 'CHILD') {
-    if (years < 5 || years > 11) {
+    if (months < 24 || years > 11) {
       throw new BadRequestException(
-        'Trẻ em phải từ 5 đến 11 tuổi tại ngày khởi hành',
+        'Trẻ em phải từ 2 đến 11 tuổi (từ đủ 24 tháng đến dưới 12 tuổi) tại ngày khởi hành',
       )
     }
     return

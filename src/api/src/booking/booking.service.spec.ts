@@ -178,10 +178,53 @@ describe('BookingService (Business Rules)', () => {
     expect(res.linkedExistingAccount).toBe(true)
   })
 
-  it('từ chối khi độ tuổi hành khách không khớp nhóm tuổi (Trẻ em > 11 tuổi)', async () => {
+  it('chấp nhận trẻ 3 tuổi vào nhóm CHILD (2–11 tuổi) và từ chối trẻ 15 tuổi', async () => {
     const sched = makeSchedule()
     mockPrisma.user.findUnique.mockResolvedValue(null)
     mockPrisma.tourSchedule.findUnique.mockResolvedValue(sched)
+    mockPrisma.booking.findFirst.mockResolvedValue(null)
+    mockTx.tourSchedule.findUnique.mockResolvedValue(sched)
+    mockTx.tourSchedule.updateMany.mockResolvedValue({ count: 1 })
+    mockTx.booking.create.mockResolvedValue({ id: 102 })
+    mockPrisma.booking.findUnique.mockResolvedValue({
+      id: 102,
+      userId: null,
+      tourScheduleId: 10,
+      numberOfPeople: 1,
+      bookingDateUtc: new Date(),
+      totalAmount: 1500000,
+      status: 'PENDING',
+      discountCode: null,
+      discountAmount: 0,
+      singleRoomCount: 0,
+      singleRoomSupplementAmount: 0,
+      cancellationRequestState: 'NONE',
+      cancellationRequestedAtUtc: null,
+      cancellationRejectedAtUtc: null,
+      cancellationApprovedAtUtc: null,
+      contactFullName: 'Phu huynh',
+      contactEmail: 'ph@example.com',
+      contactPhone: '0901234567',
+      contactAddress: '',
+      notes: null,
+      schedule: sched,
+      passengers: [],
+    })
+
+    const child3Res = await service.createBooking(null, {
+      tourScheduleId: 10,
+      contact: {
+        fullName: 'Phu huynh',
+        email: 'ph@example.com',
+        phone: '0901234567',
+      },
+      passengerCounts: { adults: 0, children: 1, infants: 0 },
+      singleRoomCount: 0,
+      passengers: [
+        { ageCategory: 'CHILD', fullName: 'Bé 3 tuổi', dateOfBirth: '2023-06-01', gender: 'Nam' },
+      ],
+    })
+    expect(child3Res.totalAmount).toBe(1500000)
 
     await expect(
       service.createBooking(null, {

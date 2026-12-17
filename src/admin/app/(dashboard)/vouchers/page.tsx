@@ -13,7 +13,6 @@ import {
   Copy,
   Check,
   Pencil,
-  Trash2,
   ToggleLeft,
   ToggleRight,
   X,
@@ -24,7 +23,6 @@ import {
   createAdminVoucher,
   updateAdminVoucher,
   toggleAdminVoucher,
-  deleteAdminVoucher,
   fetchTours,
   unwrapTourList,
 } from "@/lib/admin-api";
@@ -135,20 +133,6 @@ export default function AdminVouchersPage() {
     const res = await toggleAdminVoucher(id);
     if (res.ok) {
       setSuccessMsg(res.data.message);
-      setTimeout(() => setSuccessMsg(null), 3000);
-      load();
-    } else {
-      setErr(errorMessage(res.body, res.status));
-    }
-  };
-
-  const handleDelete = async (voucher: AdminVoucherRow) => {
-    if (!window.confirm(`Bạn có chắc chắn muốn xóa mã giảm giá "${voucher.code}" không?`)) {
-      return;
-    }
-    const res = await deleteAdminVoucher(voucher.id);
-    if (res.ok) {
-      setSuccessMsg(`Đã xóa mã "${voucher.code}" thành công.`);
       setTimeout(() => setSuccessMsg(null), 3000);
       load();
     } else {
@@ -545,14 +529,6 @@ export default function AdminVouchersPage() {
                             title="Chỉnh sửa"
                           >
                             <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(r)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 p-1.5 text-red-600 transition hover:bg-red-100 dark:border-red-900/40 dark:bg-red-950/40 dark:text-red-400 dark:hover:bg-red-900/60"
-                            title="Xóa"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </td>

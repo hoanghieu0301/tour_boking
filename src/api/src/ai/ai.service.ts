@@ -122,7 +122,7 @@ export class AiService {
       },
       {
         question: 'Có hỗ trợ trẻ em không?',
-        answer: 'Có. Trẻ em 5–11 tuổi áp dụng nửa giá, em bé dưới 2 tuổi miễn phí. Bạn cho mình số lượng mỗi nhóm để tư vấn chính xác.',
+        answer: 'Có. Trẻ em 2–11 tuổi áp dụng nửa giá (hoặc giá riêng của tour), em bé dưới 2 tuổi miễn phí. Bạn cho mình số lượng mỗi nhóm để tư vấn chính xác.',
         keywords: ['trẻ em', 'em bé', 'infant', 'child', 'trẻ nhỏ'],
       },
       {

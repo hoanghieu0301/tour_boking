@@ -1,12 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Search, X } from "lucide-react";
 import { AdminHeader } from "@/components/admin-header";
 import type { AdminUser, UserRole, UserStatus } from "@/lib/api-types";
 import {
   createAdminUser,
-  deleteUser,
   fetchUsers,
   unwrapUserList,
   updateUser,
@@ -66,7 +65,6 @@ export function UserManagementView({ mode }: Props) {
   const [err, setErr] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   // Popup Thêm mới
   const [createOpen, setCreateOpen] = useState(false);
@@ -211,25 +209,6 @@ export function UserManagementView({ mode }: Props) {
     await load();
   }
 
-  async function handleDelete(id: number, email: string) {
-    if (
-      !window.confirm(
-        `Chuyển tài khoản "${email}" sang trạng thái INACTIVE?`,
-      )
-    ) {
-      return;
-    }
-    setDeletingId(id);
-    setErr(null);
-    const res = await deleteUser(id);
-    setDeletingId(null);
-    if (!res.ok) {
-      setErr(errorMessage(res.body, res.status));
-      return;
-    }
-    await load();
-  }
-
   return (
     <>
       <AdminHeader title={pageTitle} subtitle={pageSub} />
@@ -337,15 +316,6 @@ export function UserManagementView({ mode }: Props) {
                           aria-label="Sửa"
                         >
                           <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={deletingId === u.id}
-                          onClick={() => void handleDelete(u.id, u.email)}
-                          className="inline-flex rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-red-600 disabled:opacity-50"
-                          aria-label="Xóa"
-                        >
-                          <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
                     </td>

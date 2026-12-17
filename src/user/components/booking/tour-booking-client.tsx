@@ -1481,7 +1481,7 @@ function StepEnterInfo({
               Hành khách
             </h3>
             <p className="text-xs text-stone-500">
-              Theo quy định tour: trẻ em 5–11 tuổi 50% giá; em bé dưới 2 tuổi
+              Theo quy định tour: trẻ em 2–11 tuổi 50% giá; em bé dưới 2 tuổi
               miễn phí
             </p>
           </div>
@@ -1505,7 +1505,7 @@ function StepEnterInfo({
             },
             {
               label: 'Trẻ em',
-              sub: '5–11 tuổi',
+              sub: '2–11 tuổi',
               val: childPassengerQty,
               min: 0,
               set: setChildPassengerQty,
@@ -2331,8 +2331,9 @@ export default function TourBookingClient({
     }
     for (const p of childP) {
       const yrs = calcAgeYears(p.dateOfBirth);
-      if (yrs < 5 || yrs > 11) {
-        setStepErr(`Hành khách trẻ em "${p.fullName}" phải từ 5 đến 11 tuổi tại ngày khởi hành.`);
+      const mos = calcMonths(p.dateOfBirth);
+      if (mos < 24 || yrs > 11) {
+        setStepErr(`Hành khách trẻ em "${p.fullName}" phải từ 2 đến 11 tuổi (từ 24 tháng đến dưới 12 tuổi) tại ngày khởi hành.`);
         setStepErrSection('passengers');
         passengersSectionRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
         return;

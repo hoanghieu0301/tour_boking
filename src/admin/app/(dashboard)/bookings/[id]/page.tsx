@@ -370,7 +370,7 @@ export default function AdminBookingDetailPage() {
                             {p.ageCategory === "ADULT"
                               ? "Người lớn (12+)"
                               : p.ageCategory === "CHILD"
-                                ? "Trẻ em (5–11)"
+                                ? "Trẻ em (2–11)"
                                 : "Em bé (<2t)"}
                           </td>
                           <td className="py-2 pr-3 text-slate-600">

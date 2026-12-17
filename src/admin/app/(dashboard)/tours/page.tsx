@@ -14,15 +14,12 @@ import {
   Pencil,
   Plus,
   Search,
-  Trash2,
 } from "lucide-react";
 import type { TourListItem } from "@/lib/api-types";
 import {
-  deleteTour,
   fetchLocations,
   fetchTourTags,
   fetchTours,
-  hardDeleteTour,
   unwrapTourList,
   updateTour,
 } from "@/lib/admin-api";
@@ -83,7 +80,6 @@ function AdminToursPageInner() {
   const [err, setErr] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
   /** Tab hiển thị: tour đang mở (isActive) hay tour đang ẩn */
   const [visibilityTab, setVisibilityTab] = useState<"shown" | "hidden">(
@@ -182,48 +178,6 @@ function AdminToursPageInner() {
     const qs = p.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname);
     setPage(1);
-  }
-
-  async function handleDelete(id: number, name: string) {
-    if (
-      !window.confirm(
-        `Xóa tour "${name}"? Hành động này sẽ xóa tour (nếu chưa có đơn đặt) và không thể hoàn tác.`,
-      )
-    ) {
-      return;
-    }
-    setDeletingId(id);
-    setErr(null);
-    setNotice(null);
-    const res = await deleteTour(id);
-    setDeletingId(null);
-    if (!res.ok) {
-      setErr(errorMessage(res.body, res.status));
-      return;
-    }
-    setNotice(`Đã xóa tour "${name}".`);
-    await loadTours();
-  }
-
-  async function handleHardDelete(id: number, name: string) {
-    if (
-      !window.confirm(
-        `XÓA CỨNG tour "${name}" (ID #${id})?\n\nHệ thống sẽ xóa VĨNH VIỄN tour này khỏi database cùng toàn bộ lịch khởi hành, lịch trình, ảnh/video, đánh giá và các đơn đặt (booking/thanh toán) liên quan.\nHành động này KHÔNG THỂ hoàn tác!`,
-      )
-    ) {
-      return;
-    }
-    setDeletingId(id);
-    setErr(null);
-    setNotice(null);
-    const res = await hardDeleteTour(id);
-    setDeletingId(null);
-    if (!res.ok) {
-      setErr(errorMessage(res.body, res.status));
-      return;
-    }
-    setNotice(`Đã xóa cứng vĩnh viễn tour "${name}" (ID #${id}) khỏi database.`);
-    await loadTours();
   }
 
   async function handleToggleActive(row: TourListItem) {
@@ -531,26 +485,6 @@ function AdminToursPageInner() {
                             >
                               <Pencil className="h-4 w-4" />
                             </Link>
-                            <button
-                              type="button"
-                              disabled={deletingId === row.id}
-                              onClick={() => handleDelete(row.id, row.name)}
-                              className="inline-flex rounded-lg p-2 text-slate-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                              aria-label="Xóa tour"
-                              title="Xóa an toàn (chưa có đơn đặt)"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={deletingId === row.id}
-                              onClick={() => handleHardDelete(row.id, row.name)}
-                              className="ml-1 inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 transition hover:bg-red-600 hover:text-white disabled:opacity-50"
-                              aria-label="Xóa cứng"
-                              title="Xóa cứng vĩnh viễn tour và toàn bộ dữ liệu liên quan trong database"
-                            >
-                              {deletingId === row.id ? "Đang xóa…" : "Xóa cứng"}
-                            </button>
                           </div>
                         </td>
                       </tr>

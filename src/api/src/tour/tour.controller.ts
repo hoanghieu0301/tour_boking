@@ -112,16 +112,6 @@ export class TourController {
     }
   }
 
-  @TsRestHandler(tourContract.hardDeleteTour)
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
-  hardDeleteTour() {
-    return async ({ params }: { params: { id: string } }) => {
-      const result = await this.tourService.hardDeleteTour(Number(params.id))
-      return { status: 200, body: { message: result.message } }
-    }
-  }
-
   @TsRestHandler(tourContract.deleteTour)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN', 'STAFF')

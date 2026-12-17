@@ -11,8 +11,6 @@ import type {
   CreateTourImageInput,
   CreateTourInput,
   CreateUserInput,
-  DeleteTourResponse,
-  DeleteUserResponse,
   LocationRow,
   ProvinceRow,
   RegionRow,
@@ -333,16 +331,6 @@ export function updateTour(id: number, body: UpdateTourInput) {
   return apiPut<TourDetail>(`/tours/${id}`, body);
 }
 
-/** DELETE /tours/:id — cần JWT ADMIN/STAFF (xóa tour chưa có booking). */
-export function deleteTour(id: number) {
-  return apiDelete<DeleteTourResponse>(`/tours/${id}`);
-}
-
-/** DELETE /tours/:id/hard — cần JWT ADMIN (xóa cứng vĩnh viễn kể cả tour lỗi/có booking). */
-export function hardDeleteTour(id: number) {
-  return apiDelete<DeleteTourResponse>(`/tours/${id}/hard`);
-}
-
 /** GET /users — ADMIN; có `page`/`pageSize` → phân trang. */
 export function fetchUsers(
   query: Record<string, string | undefined> = {},
@@ -374,11 +362,6 @@ export function createAdminUser(body: CreateUserInput) {
 /** PATCH /users/:id — admin sửa bất kỳ, user sửa chính mình. */
 export function updateUser(id: number, body: UpdateUserInput) {
   return apiPatch<AdminUser>(`/users/${id}`, body);
-}
-
-/** DELETE /users/:id — cần JWT ADMIN. */
-export function deleteUser(id: number) {
-  return apiDelete<DeleteUserResponse>(`/users/${id}`);
 }
 
 /** GET /bookings — ADMIN; có `page`/`pageSize` → phân trang. */
@@ -583,10 +566,6 @@ export function updateSupplier(id: number, body: UpdateSupplierInput) {
   return apiPut<Supplier>(`/suppliers/${id}`, body);
 }
 
-export function deleteSupplier(id: number) {
-  return apiDelete<{ message: string }>(`/suppliers/${id}`);
-}
-
 /** ========================= Tour Transports (ADMIN) ========================= */
 
 export function addTourTransport(tourId: number, body: CreateTourTransportInput) {
@@ -704,10 +683,6 @@ export function updateAdminVoucher(id: number, body: UpdateVoucherInput) {
 
 export function toggleAdminVoucher(id: number) {
   return apiPatch<{ message: string; isActive: boolean }>(`/admin/vouchers/${id}/toggle`, {});
-}
-
-export function deleteAdminVoucher(id: number) {
-  return apiDelete<{ message: string }>(`/admin/vouchers/${id}`);
 }
 
 export type PlaceSuggestion = {

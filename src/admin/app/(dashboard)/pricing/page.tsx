@@ -357,7 +357,7 @@ export default function AdminPricingPage() {
 
                               <div>
                                 <label className="mb-1 block text-xs font-medium text-slate-600">
-                                  Trẻ em (5–11 tuổi)
+                                  Trẻ em (2–11 tuổi)
                                 </label>
                                 <input
                                   type="number"
