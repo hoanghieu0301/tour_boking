@@ -18,6 +18,7 @@ import {
 } from '@prisma/client'
 import { PrismaMariaDb } from '@prisma/adapter-mariadb'
 import { getMariaDbPoolConfig } from '../src/prisma/normalize-database-url'
+import { buildTourReviews, ensureReviewerUsers } from './seed-reviews'
 
 config({ path: resolve(process.cwd(), 'src/api/.env') })
 
@@ -432,6 +433,7 @@ async function main() {
 
   await clearBusinessDataKeepUsers()
   await ensureAdminUser()
+  const reviewerIds = await ensureReviewerUsers(prisma)
 
   // 1. Tạo 4 Regions khớp tab Trang chủ (Miền Bắc, Miền Trung, Miền Đông Nam Bộ, Miền Tây Nam Bộ)
   const regionMap = new Map<string, number>()
@@ -585,6 +587,7 @@ async function main() {
   const windowEnd = new Date(Date.UTC(2027, 3, 30, 7, 0, 0))    // 30/04/2027 07:00 UTC
 
   let totalSchedules = 0
+  let totalReviewsCreated = 0
 
   for (const [index, t] of TOUR_SEEDS.entries()) {
     const depId = locationMap.get(t.dep)
@@ -617,6 +620,14 @@ async function main() {
     const themeTagIdx = index % 8
 
     const itineraryDefs = buildRealisticItinerary(destPlace.name, t.days)
+    const reviewBundle = buildTourReviews({
+      tourIndex: index,
+      destName: destPlace.name,
+      hotelName: t.hotelName,
+      restaurantName: t.restaurantName,
+      days: t.days,
+      reviewerIds,
+    })
 
     // Tạo Tour + Images + Transports + Itineraries + Tags trước
     const createdTour = await prisma.tour.create({
@@ -635,8 +646,8 @@ async function main() {
         tourLine: t.line,
         transportType: t.transport,
         thumbnailUrl: imgMain,
-        ratingAvg: Number((4.4 + (index % 6) * 0.1).toFixed(1)),
-        totalReviews: 14 + index * 3,
+        ratingAvg: reviewBundle.ratingAvg,
+        totalReviews: reviewBundle.totalReviews,
         isActive: true,
         isFeatured: t.featured,
         inclusions:
@@ -754,6 +765,17 @@ async function main() {
 
     await prisma.tourSchedule.createMany({ data: scheduleBatch })
     totalSchedules += scheduleBatch.length
+
+    await prisma.review.createMany({
+      data: reviewBundle.reviews.map((rv) => ({
+        tourId: createdTour.id,
+        userId: rv.userId,
+        rating: rv.rating,
+        comment: rv.comment,
+        createdAtUtc: rv.createdAtUtc,
+      })),
+    })
+    totalReviewsCreated += reviewBundle.reviews.length
   }
 
   // 6. Tạo PromoCodes áp dụng đến hết tháng 05/2027
@@ -789,7 +811,7 @@ async function main() {
   })
 
   console.log(
-    `Hoàn tất! Đã seed ${PROVINCE_DEFS.length} tỉnh/thành, ${PLACES.length} địa điểm, ${TOUR_SEEDS.length} tour mới và ${totalSchedules} lịch khởi hành (20/12/2026 - 30/04/2027).`,
+    `Hoàn tất! Đã seed ${PROVINCE_DEFS.length} tỉnh/thành, ${PLACES.length} địa điểm, ${TOUR_SEEDS.length} tour mới, ${totalSchedules} lịch khởi hành (20/12/2026 - 30/04/2027) và ${totalReviewsCreated} đánh giá thật.`,
   )
 }
 
